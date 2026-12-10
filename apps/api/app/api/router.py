@@ -1,0 +1,24 @@
+"""Top-level API v1 router aggregation."""
+
+from fastapi import APIRouter
+
+from app.api.routes import (
+    agents,
+    auth,
+    company_brain,
+    control,
+    director,
+    health,
+    providers,
+    workspace,
+)
+
+api_router = APIRouter(prefix="/api/v1")
+api_router.include_router(health.router)
+api_router.include_router(auth.router)
+api_router.include_router(company_brain.router)
+api_router.include_router(agents.router)
+api_router.include_router(director.router)
+api_router.include_router(control.router)
+api_router.include_router(providers.router)
+api_router.include_router(workspace.router)
