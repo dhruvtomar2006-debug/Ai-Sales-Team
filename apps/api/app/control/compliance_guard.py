@@ -129,6 +129,8 @@ def evaluate_can_send(
             reasons.append(f"Contact opted out of '{channel}' communication.")
         elif channel in {"whatsapp", "sms", "voice"} and (not consent or consent.status != "opted_in"):
             reasons.append(f"Channel '{channel}' requires explicit opt-in consent.")
+    elif channel in {"whatsapp", "sms", "voice"}:
+        reasons.append(f"Channel '{channel}' requires a verified contact_id with explicit opt-in consent.")
 
     # 5. Channel-specific compliance checks
     if channel == "email" and not has_unsubscribe_mechanism:
@@ -170,7 +172,7 @@ def evaluate_can_send(
             details_json={"allowed": allowed, "reasons": reasons, "country": effective_country},
         )
     )
-    db.commit()
+    db.flush()
     return CanSendDecision(
         allowed=allowed,
         reasons=reasons,

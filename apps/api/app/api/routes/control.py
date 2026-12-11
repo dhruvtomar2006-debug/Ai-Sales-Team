@@ -109,6 +109,7 @@ def check_can_send(
         has_unsubscribe_mechanism=payload.has_unsubscribe_mechanism,
         has_approved_template=payload.has_approved_template,
     )
+    db.commit()
     return {
         "allowed": decision.allowed,
         "reasons": decision.reasons,
@@ -192,6 +193,17 @@ def add_suppression(
     db: Session = Depends(get_tenant_db),
 ):
     normalized = payload.identifier.strip().lower()
+    existing = (
+        db.query(SuppressionEntry)
+        .filter(
+            SuppressionEntry.tenant_id == ctx.tenant_id,
+            SuppressionEntry.channel == payload.channel,
+            SuppressionEntry.identifier == normalized,
+        )
+        .first()
+    )
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="Recipient is already in suppression list for this channel.")
     entry = SuppressionEntry(
         tenant_id=ctx.tenant_id,
         channel=payload.channel,

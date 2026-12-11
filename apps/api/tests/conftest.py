@@ -10,13 +10,13 @@ os.environ["JWT_SECRET_KEY"] = "test-jwt-secret-key-at-least-32-chars-long"
 os.environ["CREDENTIALS_ENCRYPTION_KEY"] = "test-credentials-key-at-least-32-chars"
 
 from app.core.config import get_settings
-from app.core.database import Base, get_engine, get_session_factory
+from app.core.database import Base, get_engine, get_session_factory, reset_db_globals
 from app.agents.registry import sync_agent_registry_to_db
 from app.main import create_app
 
 
 class ASGISyncClient:
-    """Synchronous test client using httpx.ASGITransport (compatible with httpx 0.28 + Starlette 0.36)."""
+    """Synchronous ASGI test client using httpx.ASGITransport."""
 
     def __init__(self, app):
         self._app = app
@@ -51,10 +51,11 @@ class ASGISyncClient:
 @pytest.fixture(scope="function")
 def client():
     get_settings.cache_clear()
-    engine = get_engine("sqlite:///./test_phase1.db")
+    reset_db_globals()
+    engine = get_engine()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
-    SessionLocal = get_session_factory("sqlite:///./test_phase1.db")
+    SessionLocal = get_session_factory()
     db = SessionLocal()
     try:
         sync_agent_registry_to_db(db)
@@ -65,6 +66,6 @@ def client():
     yield ASGISyncClient(app)
 
     Base.metadata.drop_all(bind=engine)
-    engine.dispose()
+    reset_db_globals()
     if os.path.exists("./test_phase1.db"):
         os.remove("./test_phase1.db")

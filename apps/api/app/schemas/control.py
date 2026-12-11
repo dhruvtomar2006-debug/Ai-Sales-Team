@@ -53,6 +53,7 @@ class ProviderCredentialUpsert(BaseModel):
     config: Dict[str, Any] = Field(default_factory=dict)
     is_enabled: bool = False
     is_paid_tier: bool = False
+    confirm_paid_tier: bool = False
 
 
 class CampaignCreateRequest(BaseModel):

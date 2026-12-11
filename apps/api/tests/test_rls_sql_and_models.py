@@ -30,3 +30,48 @@ def test_all_tenant_scoped_tables_have_rls_coverage():
     }
     assert model_tenant_tables == rls_tables
     assert len(Base.metadata.tables) == 38
+
+
+def test_alembic_upgrade_and_downgrade_sqlite(tmp_path):
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine, inspect
+
+    db_file = tmp_path / "alembic_verify.db"
+    url = f"sqlite:///{db_file.as_posix()}"
+    api_dir = Path(__file__).resolve().parents[1]
+
+    cfg = Config(str(api_dir / "alembic.ini"))
+    cfg.set_main_option("script_location", str(api_dir / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", url)
+
+    # Clear env DATABASE_ADMIN_URL fallback if set
+    import os
+    old_url = os.environ.get("DATABASE_URL")
+    old_admin = os.environ.get("DATABASE_ADMIN_URL")
+    os.environ["DATABASE_URL"] = url
+    os.environ["DATABASE_ADMIN_URL"] = url
+    from app.core.config import get_settings
+    get_settings.cache_clear()
+    try:
+        command.upgrade(cfg, "head")
+        eng = create_engine(url)
+        tables = set(inspect(eng).get_table_names())
+        assert "tenants" in tables
+        assert "agent_definitions" in tables
+        assert "audit_logs" in tables
+        eng.dispose()
+
+        command.downgrade(cfg, "base")
+        eng2 = create_engine(url)
+        tables_after = set(inspect(eng2).get_table_names())
+        assert "tenants" not in tables_after
+        eng2.dispose()
+    finally:
+        if old_url is not None:
+            os.environ["DATABASE_URL"] = old_url
+        if old_admin is not None:
+            os.environ["DATABASE_ADMIN_URL"] = old_admin
+        else:
+            os.environ.pop("DATABASE_ADMIN_URL", None)
+        get_settings.cache_clear()

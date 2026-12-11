@@ -12,11 +12,40 @@ Base = declarative_base()
 
 _engine = None
 _SessionLocal = None
+_rls_listener_registered = False
+
+
+def _register_rls_listener() -> None:
+    """Ensure every new PostgreSQL transaction on a tenant-bound session sets RLS tenant context."""
+    global _rls_listener_registered
+    if _rls_listener_registered:
+        return
+
+    @event.listens_for(Session, "after_begin")
+    def _apply_tenant_on_begin(session: Session, _transaction, connection) -> None:
+        tenant_id = session.info.get("tenant_id")
+        if tenant_id and connection.dialect.name == "postgresql":
+            connection.execute(
+                text("SELECT set_config('app.current_tenant_id', :tid, true)"),
+                {"tid": tenant_id},
+            )
+
+    _rls_listener_registered = True
+
+
+def reset_db_globals() -> None:
+    """Dispose cached engine/sessionmaker (used by isolated test fixtures)."""
+    global _engine, _SessionLocal
+    if _engine is not None:
+        _engine.dispose()
+    _engine = None
+    _SessionLocal = None
 
 
 def get_engine(database_url: Optional[str] = None):
     """Create or return the SQLAlchemy engine."""
     global _engine
+    _register_rls_listener()
     url = database_url or get_settings().DATABASE_URL
     if _engine is None or database_url is not None:
         connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
@@ -44,7 +73,8 @@ def get_session_factory(database_url: Optional[str] = None):
 
 
 def set_tenant_context(db: Session, tenant_id: str) -> None:
-    """Apply PostgreSQL RLS session variable for the active transaction."""
+    """Bind tenant_id to session so every PostgreSQL transaction enforces RLS."""
+    db.info["tenant_id"] = tenant_id
     if db.bind is not None and db.bind.dialect.name == "postgresql":
         db.execute(text("SELECT set_config('app.current_tenant_id', :tid, true)"), {"tid": tenant_id})
 

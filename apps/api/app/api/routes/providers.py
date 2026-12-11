@@ -54,9 +54,11 @@ def save_provider_credential(
     """Encrypt and store tenant provider credentials (requires explicit paid-tier opt-in if paid)."""
     if payload.provider_key == "linkedin":
         raise HTTPException(status_code=403, detail="LinkedIn scraping automation is DISABLED-BY-POLICY.")
-    if payload.is_paid_tier and payload.is_enabled:
-        # Owner explicitly sets is_paid_tier + is_enabled in authenticated owner call.
-        pass
+    if payload.is_paid_tier and payload.is_enabled and not payload.confirm_paid_tier:
+        raise HTTPException(
+            status_code=400,
+            detail="Enabling a paid provider requires explicit owner confirmation (confirm_paid_tier=true).",
+        )
 
     encrypted = encrypt_secret(json.dumps(payload.config))
     cred = (

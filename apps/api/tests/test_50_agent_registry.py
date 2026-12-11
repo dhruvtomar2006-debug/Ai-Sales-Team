@@ -31,8 +31,9 @@ def test_unique_numbers_and_ids_and_required_fields():
         assert isinstance(a.input_schema, dict)
         assert isinstance(a.output_schema, dict)
         assert isinstance(a.allowed_tools, list)
-        assert a.implementation_status in {"registered", "phase1_foundation", "implemented", "disabled_by_policy"}
-        assert a.test_status in {"unit_tested", "untested", "blocked"}
+        assert a.implementation_status in {"registered", "disabled_by_policy"}
+        assert a.test_status in {"untested", "blocked"}
+        assert a.implementation_status != "implemented"
 
 
 def test_linkedin_research_marked_disabled_by_policy():

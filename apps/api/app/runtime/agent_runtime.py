@@ -155,17 +155,22 @@ class AgentRuntime:
                 error=run.error_message,
             )
 
-        # 4. Sanitize any untrusted text fields
-        sanitized_payload: Dict[str, Any] = {}
+        # 4. Recursively sanitize all string values in payload against prompt injection
         injection_flags: List[str] = []
-        for k, v in payload.items():
-            if isinstance(v, str) and k in {"untrusted_text", "raw_reply", "website_text", "transcript"}:
-                res = sanitize_untrusted_text(v)
-                sanitized_payload[k] = res.sanitized_text
+
+        def _sanitize_value(val: Any) -> Any:
+            if isinstance(val, str):
+                res = sanitize_untrusted_text(val)
                 if res.injection_detected:
                     injection_flags.extend(res.matched_rules)
-            else:
-                sanitized_payload[k] = v
+                return res.sanitized_text
+            if isinstance(val, list):
+                return [_sanitize_value(item) for item in val]
+            if isinstance(val, dict):
+                return {key: _sanitize_value(inner) for key, inner in val.items()}
+            return val
+
+        sanitized_payload: Dict[str, Any] = _sanitize_value(payload)
 
         if injection_flags:
             db.add(

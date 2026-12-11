@@ -89,3 +89,58 @@ def test_approval_gate_workflow(client):
     )
     assert decided.status_code == 200
     assert decided.json()["status"] == "approved"
+
+
+def test_whatsapp_without_contact_optin_and_duplicate_suppression_and_budget_cap(client):
+    headers = _setup_owner(client)
+
+    # WhatsApp without contact_id must be blocked
+    wa_check = client.post(
+        "/api/v1/control/can-send",
+        headers=headers,
+        json={"channel": "whatsapp", "recipient_identifier": "+919876543210", "has_approved_template": True},
+    )
+    assert wa_check.status_code == 200
+    assert wa_check.json()["allowed"] is False
+
+    # Duplicate suppression returns 409 instead of 500
+    s1 = client.post(
+        "/api/v1/control/suppression",
+        headers=headers,
+        json={"channel": "email", "identifier": "dup@target.com", "reason": "Opt-out"},
+    )
+    assert s1.status_code == 201
+    s2 = client.post(
+        "/api/v1/control/suppression",
+        headers=headers,
+        json={"channel": "email", "identifier": "dup@target.com", "reason": "Opt-out"},
+    )
+    assert s2.status_code == 409
+
+    # Paid provider without confirm_paid_tier=true must be rejected
+    paid = client.put(
+        "/api/v1/providers/credentials",
+        headers=headers,
+        json={
+            "provider_key": "voice",
+            "category": "sales_calling",
+            "config": {"sid": "x"},
+            "is_enabled": True,
+            "is_paid_tier": True,
+            "confirm_paid_tier": False,
+        },
+    )
+    assert paid.status_code == 400
+
+    # Budget limit check blocks when daily_budget_usd is 0
+    zero_budget = client.patch("/api/v1/control/settings", headers=headers, json={"daily_budget_usd": 0.0})
+    assert zero_budget.status_code == 200
+    from app.control.budget_governor import check_budget_allowance
+    from app.core.database import get_session_factory
+    me = client.get("/api/v1/auth/me", headers=headers).json()
+    db = get_session_factory()()
+    try:
+        res = check_budget_allowance(db, me["tenant_id"], estimated_additional_usd=0.01)
+        assert res.allowed is False
+    finally:
+        db.close()

@@ -1,6 +1,6 @@
 """Workspace read/create routes backed by real tenant DB rows (zero fabricated data)."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.agents.registry import ALL_50_AGENTS
@@ -86,6 +86,10 @@ def create_campaign_draft(
     ctx: AuthContext = Depends(get_auth_context),
     db: Session = Depends(get_tenant_db),
 ):
+    allowed_channels = {"email", "whatsapp", "sms", "voice", "linkedin"}
+    invalid_channels = [ch for ch in payload.channels if ch not in allowed_channels]
+    if invalid_channels:
+        raise HTTPException(status_code=400, detail=f"Unsupported channel(s): {', '.join(invalid_channels)}")
     settings = db.query(TenantSetting).filter(TenantSetting.tenant_id == ctx.tenant_id).first()
     campaign = Campaign(
         tenant_id=ctx.tenant_id,

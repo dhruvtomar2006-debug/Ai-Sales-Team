@@ -52,6 +52,7 @@ def _c(
     approvals: List[str],
     impl_status: str = "registered",
     provider_status: str = "internal_ready",
+    test_status: str = "untested",
 ) -> AgentContract:
     return AgentContract(
         id=agent_id,
@@ -70,7 +71,7 @@ def _c(
         approval_requirements=approvals,
         execution_limits={"max_retries": 3, "timeout_seconds": 60},
         implementation_status=impl_status,
-        test_status="unit_tested",
+        test_status=test_status,
         provider_status=provider_status,
     )
 
@@ -107,7 +108,7 @@ ALL_50_AGENTS: List[AgentContract] = [
         "Do not bypass login restrictions, access controls, or platform TOS.",
         ["company_name"], ["profile_references", "confidence"],
         ["linkedin.permitted_api"], ["company.discovered"], ["icp_builder"],
-        ["linkedin"], ["compliance.check"], [], "disabled_by_policy", "disabled_by_policy",
+        ["linkedin"], ["compliance.check"], [], "disabled_by_policy", "disabled_by_policy", "blocked",
     ),
     _c(
         5, "instagram_research", "Instagram Research Agent", "lead_generation",
