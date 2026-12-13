@@ -2,7 +2,8 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { apiFetch, getStoredToken, setStoredToken } from "./api";
+import { apiFetch } from "./api";
+import { getSupabaseBrowserClient } from "./supabase";
 import type { AuthUser, TokenResponse } from "./types";
 
 interface AuthContextValue {
@@ -17,7 +18,7 @@ interface AuthContextValue {
     default_country: string;
     default_timezone: string;
   }) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
@@ -29,17 +30,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true);
 
   const refreshUser = useCallback(async () => {
-    const token = getStoredToken();
-    if (!token) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
     try {
       const me = await apiFetch<AuthUser>("/api/v1/auth/me");
       setUser(me);
     } catch {
-      setStoredToken(null);
       setUser(null);
     } finally {
       setLoading(false);
@@ -52,12 +46,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const res = await apiFetch<TokenResponse>("/api/v1/auth/login", {
-        method: "POST",
-        skipAuth: true,
-        body: JSON.stringify({ email, password }),
-      });
-      setStoredToken(res.access_token);
+      const sb = getSupabaseBrowserClient();
+      if (sb) {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error || !data.session?.access_token) {
+          throw new Error(error?.message || "Supabase sign-in failed.");
+        }
+        await apiFetch("/api/v1/auth/session", {
+          method: "POST",
+          bearerToken: data.session.access_token,
+        });
+      } else {
+        await apiFetch<TokenResponse>("/api/v1/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        });
+      }
       queryClient.clear();
       await refreshUser();
     },
@@ -73,20 +77,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       default_country: string;
       default_timezone: string;
     }) => {
-      const res = await apiFetch<TokenResponse>("/api/v1/auth/register", {
-        method: "POST",
-        skipAuth: true,
-        body: JSON.stringify(input),
-      });
-      setStoredToken(res.access_token);
+      const sb = getSupabaseBrowserClient();
+      if (sb) {
+        const { data, error } = await sb.auth.signUp({
+          email: input.email,
+          password: input.password,
+          options: { data: { full_name: input.full_name } },
+        });
+        if (!error && data.session?.access_token) {
+          await apiFetch("/api/v1/auth/bootstrap-workspace", {
+            method: "POST",
+            bearerToken: data.session.access_token,
+            body: JSON.stringify({
+              tenant_name: input.tenant_name,
+              full_name: input.full_name,
+              default_country: input.default_country,
+              default_timezone: input.default_timezone,
+            }),
+          });
+        } else {
+          await apiFetch<TokenResponse>("/api/v1/auth/register", {
+            method: "POST",
+            body: JSON.stringify(input),
+          });
+        }
+      } else {
+        await apiFetch<TokenResponse>("/api/v1/auth/register", {
+          method: "POST",
+          body: JSON.stringify(input),
+        });
+      }
       queryClient.clear();
       await refreshUser();
     },
     [queryClient, refreshUser]
   );
 
-  const logout = useCallback(() => {
-    setStoredToken(null);
+  const logout = useCallback(async () => {
+    try {
+      await apiFetch("/api/v1/auth/logout", { method: "POST" });
+    } catch {
+      // ignore network failure during local signout cleanup
+    }
+    const sb = getSupabaseBrowserClient();
+    if (sb) {
+      await sb.auth.signOut();
+    }
     queryClient.clear();
     setUser(null);
   }, [queryClient]);

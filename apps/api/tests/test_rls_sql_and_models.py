@@ -58,6 +58,8 @@ def test_alembic_upgrade_and_downgrade_sqlite(tmp_path):
         agent_cols = {c["name"] for c in inspect(eng).get_columns("agent_definitions")}
         for col in ("emitted_events", "model", "rate_limit", "status", "prompt_version", "usage_counters"):
             assert col in agent_cols
+        user_cols = {c["name"] for c in inspect(eng).get_columns("users")}
+        assert "auth_user_id" in user_cols
         eng.dispose()
 
         command.downgrade(cfg, "base")

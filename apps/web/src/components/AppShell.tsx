@@ -199,8 +199,8 @@ export function AppShell({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              logout();
+            onClick={async () => {
+              await logout();
               router.replace("/auth");
             }}
             aria-label="Sign out"

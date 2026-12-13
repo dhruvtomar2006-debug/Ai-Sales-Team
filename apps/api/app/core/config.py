@@ -21,11 +21,27 @@ class Settings(BaseSettings):
     API_PORT: int = 8000
     CORS_ORIGINS: str = "http://localhost:3000"
 
-    # Security
+    # Security & Authentication
+    AUTH_PROVIDER: str = "supabase"  # "supabase" (production/default) or "local_jwt" (dev/test only)
     JWT_SECRET_KEY: str = "dev-insecure-secret-change-before-production-32chars"
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
     CREDENTIALS_ENCRYPTION_KEY: str = "dev-insecure-credentials-key-change-in-prod"
+    SUPABASE_URL: str = ""
+    SUPABASE_ANON_KEY: str = ""
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
+    SUPABASE_JWT_SECRET: str = ""
+
+    def validate_auth_configuration(self) -> None:
+        """Enforce fail-closed auth configuration (never allow local_jwt in production)."""
+        provider = (self.AUTH_PROVIDER or "").strip().lower()
+        env = (self.APP_ENV or "development").strip().lower()
+        if provider not in {"supabase", "local_jwt"}:
+            raise RuntimeError(f"Unsupported AUTH_PROVIDER '{self.AUTH_PROVIDER}'. Expected 'supabase' or 'local_jwt'.")
+        if env == "production" and provider != "supabase":
+            raise RuntimeError("AUTH_PROVIDER='local_jwt' is strictly forbidden when APP_ENV='production'. Configure Supabase Auth.")
+        if provider == "supabase" and not (self.SUPABASE_JWT_SECRET.strip() or self.SUPABASE_URL.strip()):
+            raise RuntimeError("AUTH_PROVIDER='supabase' requires SUPABASE_JWT_SECRET or SUPABASE_URL.")
 
     # Database
     DATABASE_URL: str = "sqlite:///./ai_sales_dept_dev.db"

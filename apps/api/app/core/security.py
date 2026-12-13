@@ -10,6 +10,7 @@ import jwt
 from cryptography.fernet import Fernet, InvalidToken
 
 from app.core.config import get_settings
+from app.core.supabase_auth import verify_supabase_token
 
 
 def hash_password(password: str) -> str:
@@ -18,8 +19,10 @@ def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
 
 
-def verify_password(password: str, password_hash: str) -> bool:
+def verify_password(password: str, password_hash: Optional[str]) -> bool:
     """Verify a plaintext password against a stored bcrypt hash."""
+    if not password_hash:
+        return False
     try:
         return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
     except ValueError:
@@ -27,8 +30,15 @@ def verify_password(password: str, password_hash: str) -> bool:
 
 
 def create_access_token(subject: str, tenant_id: str, role: str, extra: Optional[Dict[str, Any]] = None) -> str:
-    """Mint a signed JWT containing user ID, active tenant ID, and role."""
+    """Mint a local development/test-only HS256 JWT.
+
+    Strictly forbidden when AUTH_PROVIDER != 'local_jwt' or APP_ENV == 'production'.
+    """
     settings = get_settings()
+    settings.validate_auth_configuration()
+    if settings.AUTH_PROVIDER.strip().lower() != "local_jwt":
+        raise RuntimeError("Local JWT issuance is disabled when AUTH_PROVIDER is not 'local_jwt'.")
+
     now = datetime.now(timezone.utc)
     payload: Dict[str, Any] = {
         "sub": subject,
@@ -43,9 +53,21 @@ def create_access_token(subject: str, tenant_id: str, role: str, extra: Optional
 
 
 def decode_access_token(token: str) -> Dict[str, Any]:
-    """Decode and validate a JWT access token."""
+    """Decode and validate an access token using the configured auth provider.
+
+    Never falls back from Supabase Auth to local JWT secrets.
+    """
     settings = get_settings()
-    return jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+    settings.validate_auth_configuration()
+    provider = settings.AUTH_PROVIDER.strip().lower()
+    if provider == "supabase":
+        claims = verify_supabase_token(token)
+        claims["_auth_mode"] = "supabase"
+        return claims
+
+    claims = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+    claims["_auth_mode"] = "local_jwt"
+    return claims
 
 
 def _get_fernet() -> Fernet:

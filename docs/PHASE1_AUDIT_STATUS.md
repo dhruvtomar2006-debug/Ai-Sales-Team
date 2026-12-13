@@ -8,9 +8,9 @@
 
 ## Latest Verification Summary
 
-- **Backend `pytest -v` (`apps/api`):** **25 passed, 0 failed** (executed against SQLite unit fixtures + live Docker PostgreSQL `pgvector/pgvector:pg16` on port `5433`).
+- **Backend `pytest -v` (`apps/api`):** **28 passed, 0 failed** (executed against SQLite unit fixtures + live Docker PostgreSQL `pgvector/pgvector:pg16` on port `5433`, including `test_supabase_auth.py` and `test_postgres_rls_live.py`).
 - **Frontend Static Checks (`apps/web`):** `pnpm typecheck` (`0` errors), `pnpm lint` (`No ESLint warnings or errors`), `pnpm build` (`30/30` Next.js routes compiled cleanly).
-- **Playwright End-to-End Browser Suite:** **10/10 flows passed** against live FastAPI + Next.js production build + live PostgreSQL (`127.0.0.1:8010` / `127.0.0.1:3010`), with zero console/page errors and zero failed API responses.
+- **Playwright End-to-End Browser Suite:** **11/11 flows passed** against live FastAPI + Next.js production build + live PostgreSQL (`127.0.0.1:8010` / `127.0.0.1:3010`), including `HttpOnly` cookie session handling (zero JWT in `localStorage`) and logout/re-login.
 
 ---
 
@@ -19,9 +19,9 @@
 | Component | Classification | Honest Notes & Evidence |
 |---|---|---|
 | FastAPI App Startup (`lifespan`) & `/health` | **IMPLEMENTED AND TESTED** | Verified in `test_lifespan_startup_syncs_50_agents` and live E2E `/health`; syncs all 50 canonical agents on startup. |
-| PostgreSQL 16 + `pgvector` + Migrations (`0001`–`0003`) | **IMPLEMENTED AND TESTED** | Migrations `0001_phase1_foundation.py`, `0002_spec_v2_alignment.py`, and `0003_pgvector_and_rls_fix.py` applied on live PostgreSQL; `pgvector` similarity & roundtrip verified in `test_pgvector_extension_and_vector_operations`. |
+| PostgreSQL 16 + `pgvector` + Migrations (`0001`–`0004`) | **IMPLEMENTED AND TESTED** | Migrations `0001_phase1_foundation.py`, `0002_spec_v2_alignment.py`, `0003_pgvector_and_rls_fix.py`, and `0004_supabase_auth_user_id.py` applied on live PostgreSQL; `pgvector` similarity & roundtrip verified in `test_pgvector_extension_and_vector_operations`. |
 | Non-Privileged `app_user` & Live `FORCE ROW LEVEL SECURITY` | **IMPLEMENTED AND TESTED** | Verified `app_user` has `rolsuper=false` & `rolbypassrls=false`, cannot disable RLS, and all 39 tenant-scoped tables enforce `FORCE ROW LEVEL SECURITY` (`test_postgres_rls_live.py`: SELECT/INSERT/UPDATE/DELETE, API, worker & Brain retrieval isolation). |
-| Auth, Shared Workspace Access & 4-Role RBAC | **IMPLEMENTED AND TESTED** | Verified `owner`, `manager`, `human_sdr`, `viewer` least-privilege boundaries, rate limiting on `/auth/register` and `/auth/login`, `401` rejections, and owner member provisioning (`test_four_rbac_roles_and_auth_rate_limiting`). |
+| Auth (Supabase Auth + Dev-Only `local_jwt`), HttpOnly Cookies & 4-Role RBAC | **IMPLEMENTED AND TESTED** | `AUTH_PROVIDER=supabase` verifies Supabase GoTrue JWTs (HS256/JWKS), maps `users.auth_user_id`, fails closed in production (`local_jwt` forbidden), binds `HttpOnly` + CSRF-protected cookies (zero `localStorage` tokens), and enforces `owner`/`manager`/`human_sdr`/`viewer` RBAC (`test_supabase_auth.py`). Note: live network calls to an external cloud Supabase project await `.env` project credentials; GoTrue HTTP + token verification paths are covered by automated tests. |
 | Security, Untrusted Content & Outbound Safety | **IMPLEMENTED AND TESTED** | Verified Fernet credential encryption/masking, prompt-injection sanitization & audit logging, secret scrubbing, and outbound cross-lead/secret blocking (`test_step_b_controls_and_security.py`). Frontend query cache cleared on logout/auth transitions + security headers added in `next.config.mjs`. |
 | Company Brain (`company_brain.py`) | **IMPLEMENTED AND TESTED** | Upload (`.txt`, `.docx`, `.pdf`), chunking, SHA-256 deduplication, and tenant-scoped cited retrieval (`company_brain://`) tested via API, live Postgres RLS, and Playwright E2E. |
 | Compliance Guard (`can_send`, Multi-Scope Kill Switches, Rules) | **IMPLEMENTED AND TESTED** | `can_send` returns `allow`, `deny`, or `needs_approval` with reasons and fails closed; India `10:00–21:00 IST` default + USA/UK/UAE versioned starter rules; `global`, `tenant`, `channel`, `campaign` kill switches cancel queued jobs immediately. |
@@ -39,8 +39,7 @@
 
 ## Known Non-Blocking Backend Gaps Documented for Phase 2+
 
-1. `GET /api/v1/auth/me` does not currently include `tenant_name`.
-2. `GET /api/v1/auth/members` member-list endpoint does not exist yet (only `POST /api/v1/auth/members` exists).
-3. `GET /api/v1/workspace/overview` exposes boolean `global_kill_switch` rather than a granular count of channel/campaign-scoped active kill switches.
+1. `GET /api/v1/auth/members` member-list endpoint does not exist yet (only `POST /api/v1/auth/members` exists).
+2. `GET /api/v1/workspace/overview` exposes boolean `global_kill_switch` rather than a granular count of channel/campaign-scoped active kill switches.
 
 None of these prevent Phase 1 acceptance; all 11 Phase 1 functional UI screens, RBAC roles, approval flows, and multi-scope kill switches operate against the backend.

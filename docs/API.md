@@ -3,7 +3,7 @@
 Base prefix: `/api/v1` (plus `/health` root health probe). Implemented route modules live in `apps/api/app/api/routes/`:
 
 - `health.py`: `GET /health` (service health & status).
-- `auth.py`: `POST /api/v1/auth/register` (new company tenant + owner, rate-limited), `POST /api/v1/auth/login` (rate-limited), `GET /api/v1/auth/me`, `POST /api/v1/auth/members` (owner-only provisioning of `owner` / `manager` / `human_sdr` / `viewer`).
+- `auth.py`: `POST /api/v1/auth/register` (new company tenant + owner, rate-limited), `POST /api/v1/auth/login` (rate-limited), `POST /api/v1/auth/session` (bind `HttpOnly` cookie), `POST /api/v1/auth/bootstrap-workspace` (initialize owner tenant for newly authenticated Supabase user), `POST /api/v1/auth/logout` (clear cookie + revoke Supabase session), `GET /api/v1/auth/me`, `POST /api/v1/auth/members` (owner-only provisioning of `owner` / `manager` / `human_sdr` / `viewer`).
 - `company_brain.py`: `GET/PUT /api/v1/onboarding/company`, `GET/POST /api/v1/company-brain/documents` (`.txt`, `.docx`, `.pdf`), `POST /api/v1/company-brain/search`.
 - `agents.py`: `GET /api/v1/agents` (50 specialist agents + 4 managers, filterable by department/status), `GET /api/v1/departments`, `POST /api/v1/agents/{id}/execute`.
 - `director.py`: `POST /api/v1/director/command` (plain-English parser + plan validator), `GET /api/v1/director/daily-plan`.

@@ -5,7 +5,9 @@ export interface AuthUser {
   email: string;
   full_name: string;
   tenant_id: string;
+  tenant_name?: string | null;
   role: RbacRole;
+  auth_provider?: string;
 }
 
 export interface TokenResponse {
@@ -14,6 +16,7 @@ export interface TokenResponse {
   user_id: string;
   tenant_id: string;
   role: RbacRole;
+  auth_provider?: string;
 }
 
 export interface OverviewResponse {

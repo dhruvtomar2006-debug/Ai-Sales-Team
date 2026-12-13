@@ -47,7 +47,7 @@ function AuthPageContent() {
       }
       router.replace(nextPath.startsWith("/") ? nextPath : "/");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Authentication failed.");
+      setError(err instanceof Error ? err.message : "Authentication failed.");
     } finally {
       setSubmitting(false);
     }

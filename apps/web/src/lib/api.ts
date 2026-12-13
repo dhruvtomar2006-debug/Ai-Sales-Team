@@ -1,7 +1,5 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-const TOKEN_STORAGE_KEY = "ai_sales_dept_token";
-
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -10,30 +8,17 @@ export class ApiError extends Error {
   }
 }
 
-export function getStoredToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(TOKEN_STORAGE_KEY);
-}
-
-export function setStoredToken(token: string | null): void {
-  if (typeof window === "undefined") return;
-  if (token) {
-    window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
-  } else {
-    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
-  }
-}
-
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit & { skipAuth?: boolean } = {}
+  options: RequestInit & { bearerToken?: string } = {}
 ): Promise<T> {
-  const { skipAuth = false, headers, body, ...rest } = options;
-  const token = skipAuth ? null : getStoredToken();
+  const { bearerToken, headers, body, ...rest } = options;
   const resolvedHeaders = new Headers(headers);
 
-  if (token) {
-    resolvedHeaders.set("Authorization", `Bearer ${token}`);
+  // Required for CSRF protection on cookie-authenticated write operations
+  resolvedHeaders.set("X-Requested-With", "XMLHttpRequest");
+  if (bearerToken) {
+    resolvedHeaders.set("Authorization", `Bearer ${bearerToken}`);
   }
   if (body && !(body instanceof FormData) && !resolvedHeaders.has("Content-Type")) {
     resolvedHeaders.set("Content-Type", "application/json");
@@ -41,6 +26,7 @@ export async function apiFetch<T>(
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...rest,
+    credentials: "include",
     headers: resolvedHeaders,
     body,
   });
@@ -55,11 +41,11 @@ export async function apiFetch<T>(
     } catch {
       // keep HTTP status fallback
     }
-    if (response.status === 401 && !skipAuth) {
-      setStoredToken(null);
-    }
     throw new ApiError(detail, response.status);
   }
 
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return (await response.json()) as T;
 }

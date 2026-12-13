@@ -17,8 +17,10 @@ _SECRET_PATTERNS = [
     (r"\bAIza[0-9A-Za-z\-_]{20,}\b", "google_api_key"),
     (r"\bsk-[0-9A-Za-z]{16,}\b", "secret_api_key"),
     (r"\bBearer\s+[A-Za-z0-9\-_\.=]{16,}\b", "bearer_token"),
+    (r"\bsbp_[0-9A-Za-z]{16,}\b", "supabase_pat"),
+    (r"\bsb_secret_[0-9A-Za-z\-_]{16,}\b", "supabase_secret_key"),
     (r"-----BEGIN\s+[A-Z ]*PRIVATE KEY-----", "private_key"),
-    (r"(?i)(password|api_key|secret_key|access_token)\s*[:=]\s*['\"]?[^\s'\"]{6,}", "inline_secret_assignment"),
+    (r"(?i)(password|api_key|secret_key|access_token|service_role_key|supabase_jwt_secret)\s*[:=]\s*['\"]?[^\s'\"]{6,}", "inline_secret_assignment"),
 ]
 
 _INTERNAL_LEAK_MARKERS = [

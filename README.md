@@ -31,8 +31,8 @@ A multi-tenant AI sales operating system built around **1 Central AI Sales Direc
    - Set strong local/prod secrets for `JWT_SECRET_KEY` (32+ chars) and `CREDENTIALS_ENCRYPTION_KEY`.
    - Set `POSTGRES_ADMIN_PASSWORD` and `APP_DB_PASSWORD`.
    - Set `DATABASE_ADMIN_URL` (superuser, used **only** by Alembic migrations) and `DATABASE_URL` (non-privileged `app_user`, used by the FastAPI application at runtime).
-2. **Optional / Future-Phase API Keys** (all default to mock/unconfigured in Phase 1):
-   - **Supabase** (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`): obtain from your Supabase Project Settings -> API if connecting managed Supabase Postgres/Auth.
+2. **Authentication & Optional Provider API Keys:**
+   - **Supabase Auth & Postgres (`AUTH_PROVIDER=supabase` default in production):** Obtain `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_JWT_SECRET` from Supabase Project Settings -> API. Keep `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_JWT_SECRET` backend-only (`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` go to `apps/web`). For **offline local Docker development/CI only**, set `AUTH_PROVIDER=local_jwt` (strictly blocked when `APP_ENV=production`).
    - **Gemini API** (`GEMINI_API_KEY`, free tier first): obtain from Google AI Studio; keep `LLM_PROVIDER=mock` for offline mock execution without external calls.
    - **Lead & Communication Providers** (`APOLLO_API_KEY`, `GOOGLE_PLACES_API_KEY`, `EMAIL_VERIFIER_API_KEY`, `SMTP_*`, `WHATSAPP_*`): leave unset in Phase 1; Phase 3+ activates real adapters behind `can_send`, `confirm_paid_tier`, and approval gates.
 

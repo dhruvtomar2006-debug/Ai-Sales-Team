@@ -5,6 +5,8 @@ import os
 import httpx
 import pytest
 
+os.environ["APP_ENV"] = "test"
+os.environ["AUTH_PROVIDER"] = "local_jwt"
 os.environ["DATABASE_URL"] = "sqlite:///./test_phase1.db"
 os.environ["JWT_SECRET_KEY"] = "test-jwt-secret-key-at-least-32-chars-long"
 os.environ["CREDENTIALS_ENCRYPTION_KEY"] = "test-credentials-key-at-least-32-chars"
