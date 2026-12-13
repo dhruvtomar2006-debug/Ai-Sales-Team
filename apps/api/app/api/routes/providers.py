@@ -39,7 +39,7 @@ def list_providers(
         item["tenant_configured"] = cred is not None
         item["is_enabled"] = cred.is_enabled if cred else False
         if cred and cred.is_enabled:
-            item["status"] = "configured"
+            item["status"] = "connected"
         elif health:
             item["status"] = health.status
     return {"items": catalog}
@@ -52,8 +52,8 @@ def save_provider_credential(
     db: Session = Depends(get_tenant_db),
 ):
     """Encrypt and store tenant provider credentials (requires explicit paid-tier opt-in if paid)."""
-    if payload.provider_key == "linkedin":
-        raise HTTPException(status_code=403, detail="LinkedIn scraping automation is DISABLED-BY-POLICY.")
+    if payload.provider_key in {"linkedin", "instagram", "facebook"}:
+        raise HTTPException(status_code=403, detail=f"{payload.provider_key} automation is DISABLED-BY-POLICY.")
     if payload.is_paid_tier and payload.is_enabled and not payload.confirm_paid_tier:
         raise HTTPException(
             status_code=400,
@@ -93,7 +93,7 @@ def save_provider_credential(
         )
         .first()
     )
-    new_status = "configured" if payload.is_enabled else "saved_disabled"
+    new_status = "connected" if payload.is_enabled else "disconnected"
     if health is None:
         db.add(
             ProviderHealth(

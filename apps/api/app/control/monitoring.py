@@ -4,6 +4,7 @@ from typing import Any, Dict, Optional
 
 from sqlalchemy.orm import Session
 
+from app.core.sanitization import scrub_dict_for_logs
 from app.models import AuditLog, OutboxEvent
 
 
@@ -17,7 +18,7 @@ def write_audit_log(
     resource_id: Optional[str] = None,
     details: Optional[Dict[str, Any]] = None,
 ) -> AuditLog:
-    """Persist an immutable audit log entry."""
+    """Persist an immutable audit log entry with sensitive fields scrubbed."""
     entry = AuditLog(
         tenant_id=tenant_id,
         actor_type=actor_type,
@@ -25,7 +26,7 @@ def write_audit_log(
         action=action,
         resource_type=resource_type,
         resource_id=resource_id,
-        details_json=details or {},
+        details_json=scrub_dict_for_logs(details or {}),
     )
     db.add(entry)
     db.commit()

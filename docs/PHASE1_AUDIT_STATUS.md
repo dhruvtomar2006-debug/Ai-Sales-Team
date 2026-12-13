@@ -1,8 +1,16 @@
 # Phase 1 — Verification & Implementation Status Audit
 
-**Audit Date:** 2026-12-11  
-**Scope:** Backend Phase 1 Foundation (`apps/api`, DB schema/migrations, security, control layers, 50-agent registry, Docker/env configuration).  
-**Test Execution Summary:** `17 passed, 0 failed` (`pytest -v` on SQLite isolated test DB, executed outside Windows Sandbox because Windows Sandbox blocks Python `asyncio.run` loopback socket creation).
+**Updated:** 2026-12-13 (Post Steps A–E)  
+**Authoritative Spec:** [docs/SPEC.md](SPEC.md) (Master Spec v2.0)  
+**Scope:** Phase 1 Foundation (`apps/api` backend, live PostgreSQL 16 + pgvector + RLS, security/compliance control layers, 50-agent registry, `apps/web` Next.js 14 frontend foundation, documentation).
+
+---
+
+## Latest Verification Summary
+
+- **Backend `pytest -v` (`apps/api`):** **25 passed, 0 failed** (executed against SQLite unit fixtures + live Docker PostgreSQL `pgvector/pgvector:pg16` on port `5433`).
+- **Frontend Static Checks (`apps/web`):** `pnpm typecheck` (`0` errors), `pnpm lint` (`No ESLint warnings or errors`), `pnpm build` (`30/30` Next.js routes compiled cleanly).
+- **Playwright End-to-End Browser Suite:** **10/10 flows passed** against live FastAPI + Next.js production build + live PostgreSQL (`127.0.0.1:8010` / `127.0.0.1:3010`), with zero console/page errors and zero failed API responses.
 
 ---
 
@@ -10,23 +18,29 @@
 
 | Component | Classification | Honest Notes & Evidence |
 |---|---|---|
-| FastAPI App Startup (`lifespan`) & `/health` | **IMPLEMENTED AND TESTED** | Verified via `test_health_login_daily_plan_and_monitoring` and `test_lifespan_startup_syncs_50_agents` (syncs 50 agents on startup). |
-| Database ORM Schema (38 tables) & SQLite Alembic (`upgrade`/`downgrade`) | **IMPLEMENTED AND TESTED** | All 38 tables modeled in `apps/api/app/models/core.py`; `alembic upgrade head` & `downgrade base` tested on SQLite. |
-| PostgreSQL Live Connection, Non-Privileged `app_user` & Live RLS Enforcement | **IMPLEMENTED BUT NOT TESTED** | `0001_phase1_foundation.py` defines `app_user` + `ENABLE/FORCE ROW LEVEL SECURITY` on all 35 `tenant_id` tables; `database.py` binds `after_begin` `set_config` listener. Live Postgres DB `ai_sales_dept` & Docker daemon were not available/configured to execute live PG RLS tests. |
-| Authentication (`/register`, `/login`, `/me`) & App-Layer Tenant Isolation | **IMPLEMENTED AND TESTED** | Verified bcrypt hashing, JWT auth, 401 unauthenticated rejection, and cross-tenant isolation across profiles, campaigns, approvals, and Company Brain. |
-| Role-Based Authorization (`require_owner`) | **IMPLEMENTED BUT NOT TESTED** | Enforced on sensitive control/provider routes, though non-owner (`403`) path has not yet been tested with a second non-owner membership. |
-| Security & Prompt-Injection Sanitization (`sanitize_untrusted_text`, Fernet Encryption) | **IMPLEMENTED AND TESTED** | Tested Fernet roundtrip, secret masking on `GET /providers`, and recursive prompt-injection detection across nested agent payloads logged to `audit_logs`. |
-| Company Brain (`company_brain.py`) | **IMPLEMENTED AND TESTED** | Upload, chunking, SHA-256 checksum, and tenant-isolated cited search tested for `.txt`; `.docx` extraction tested. `.pdf` extraction via PyMuPDF is **IMPLEMENTED BUT NOT TESTED**. |
-| Compliance Guard (`can_send`, Kill Switch, Suppression, Country Rules) | **IMPLEMENTED AND TESTED** | Tested email unsubscribe rule, duplicate suppression `409`, global kill switch, WhatsApp/SMS/Voice `contact_id` opt-in requirement. Starter country rules await authoritative `Master Spec v2`. |
-| Budget & Rate Governor (`budget_governor.py`) | **IMPLEMENTED AND TESTED** | Tested daily/monthly spend tracking (`record_usage`) and budget exhaustion block (`check_budget_allowance`). Automatic rate-limit backoff & campaign auto-pause worker are **NOT IMPLEMENTED**. |
-| Human Approval Gate (`approval_gate.py`) | **IMPLEMENTED AND TESTED** | 5 operating modes (`draft_and_approve` default), approval queuing, and `decide` workflow tested. |
-| Monitoring & Recovery (`monitoring.py`, `AgentRun`, `AgentTask`) | **PARTIALLY IMPLEMENTED** | `AuditLog` and `OutboxEvent` persistence are **IMPLEMENTED AND TESTED**; background outbox dispatcher, `AgentTask` worker queue, retries, and recovery loops are **NOT IMPLEMENTED**. |
-| LLM Provider Abstraction (`LLMProvider`, `GeminiLLMProvider`) | **PARTIALLY IMPLEMENTED** | Interface and honest unconfigured handling (`GEMINI_API_KEY` absent) are **IMPLEMENTED AND TESTED**; live Gemini HTTP generation is **IMPLEMENTED BUT NOT TESTED**. |
-| Agent Runtime (`AgentRuntime`) | **IMPLEMENTED AND TESTED** | Tested policy blocking, tool allowlist enforcement, recursive prompt-injection logging, missing required input failure, and `AgentRun` persistence. |
-| Central AI Sales Director (`director.py`) | **PARTIALLY IMPLEMENTED** | Rule-based NL command parser, missing-info detection, and DB-backed daily plan preview are **IMPLEMENTED AND TESTED**; LLM-assisted planning and automated delegation execution are **NOT IMPLEMENTED**. |
-| 50-Agent Registry & 4 Departments (`registry.py`) | **IMPLEMENTED AND TESTED** *(Registry only)* | All 50 agents (13 Lead Gen, 13 Outreach, 12 Sales Calling, 12 CRM Ops) registered with schemas, dependencies, permissions, and honest statuses (`49 registered / untested`, `1 disabled_by_policy / blocked`). Agent execution handlers themselves are **NOT IMPLEMENTED** (scheduled for Phases 2–7). |
-| Provider Interfaces & Credentials (`providers/interfaces.py`, `routes/providers.py`) | **PARTIALLY IMPLEMENTED** | Abstract interfaces, truthful unconfigured adapters, catalog, LinkedIn `403` policy block, paid-tier `confirm_paid_tier` gate, and encrypted storage are **IMPLEMENTED AND TESTED**; live SMTP/Apollo/Places/WhatsApp/Voice/Calendar adapters are **NOT IMPLEMENTED**. |
-| Workspace Routes (`routes/workspace.py`) | **PARTIALLY IMPLEMENTED** | `/overview` and `/campaigns` draft creation tested; list routes for `/leads`, `/companies`, `/contacts`, `/inbox`, `/emails`, `/messages`, `/calls`, `/meetings`, `/deals`, `/tasks`, `/reports` are **IMPLEMENTED BUT NOT TESTED**. |
-| Docker & Env Config (`docker-compose.yml`, `apps/api/Dockerfile`, `.env.example`) | **PARTIALLY IMPLEMENTED** | Files exist; Docker Desktop daemon is not running so containers are **NOT TESTED**; `.env` is not yet created locally; `apps/web` referenced by `docker-compose.yml` is **NOT IMPLEMENTED**. |
-| Frontend UI (`apps/web` — 25 Modules) | **NOT IMPLEMENTED** | Deferred pending Phase 1 backend audit sign-off. |
-| Master Spec v2 Compliance & Voice Datasets | **BLOCKED** | `AI Sales Department — Master Spec v2` is not present in the repository. |
+| FastAPI App Startup (`lifespan`) & `/health` | **IMPLEMENTED AND TESTED** | Verified in `test_lifespan_startup_syncs_50_agents` and live E2E `/health`; syncs all 50 canonical agents on startup. |
+| PostgreSQL 16 + `pgvector` + Migrations (`0001`–`0003`) | **IMPLEMENTED AND TESTED** | Migrations `0001_phase1_foundation.py`, `0002_spec_v2_alignment.py`, and `0003_pgvector_and_rls_fix.py` applied on live PostgreSQL; `pgvector` similarity & roundtrip verified in `test_pgvector_extension_and_vector_operations`. |
+| Non-Privileged `app_user` & Live `FORCE ROW LEVEL SECURITY` | **IMPLEMENTED AND TESTED** | Verified `app_user` has `rolsuper=false` & `rolbypassrls=false`, cannot disable RLS, and all 39 tenant-scoped tables enforce `FORCE ROW LEVEL SECURITY` (`test_postgres_rls_live.py`: SELECT/INSERT/UPDATE/DELETE, API, worker & Brain retrieval isolation). |
+| Auth, Shared Workspace Access & 4-Role RBAC | **IMPLEMENTED AND TESTED** | Verified `owner`, `manager`, `human_sdr`, `viewer` least-privilege boundaries, rate limiting on `/auth/register` and `/auth/login`, `401` rejections, and owner member provisioning (`test_four_rbac_roles_and_auth_rate_limiting`). |
+| Security, Untrusted Content & Outbound Safety | **IMPLEMENTED AND TESTED** | Verified Fernet credential encryption/masking, prompt-injection sanitization & audit logging, secret scrubbing, and outbound cross-lead/secret blocking (`test_step_b_controls_and_security.py`). Frontend query cache cleared on logout/auth transitions + security headers added in `next.config.mjs`. |
+| Company Brain (`company_brain.py`) | **IMPLEMENTED AND TESTED** | Upload (`.txt`, `.docx`, `.pdf`), chunking, SHA-256 deduplication, and tenant-scoped cited retrieval (`company_brain://`) tested via API, live Postgres RLS, and Playwright E2E. |
+| Compliance Guard (`can_send`, Multi-Scope Kill Switches, Rules) | **IMPLEMENTED AND TESTED** | `can_send` returns `allow`, `deny`, or `needs_approval` with reasons and fails closed; India `10:00–21:00 IST` default + USA/UK/UAE versioned starter rules; `global`, `tenant`, `channel`, `campaign` kill switches cancel queued jobs immediately. |
+| Human Approval Gate (`approval_gate.py`) | **IMPLEMENTED AND TESTED** | 5 operating modes (`draft_and_approve` default), pending approval queue, `Approve/Reject/Edit/Pause/Resume/Cancel/Escalate` audit-logged decisions tested via API & Playwright E2E. |
+| Budget & Rate Governor (`budget_governor.py`) | **IMPLEMENTED AND TESTED** | Daily/monthly usage caps, `cost_ledger` & `usage_metering` tracking tested; automatic campaign rate-limit backoff deferred to Phase 2+. |
+| Outbox Polling Worker (`outbox_worker.py`) | **IMPLEMENTED AND TESTED** | Transactional `outbox_events` polling worker tested in `test_multiscope_kill_switches_and_outbox_polling_worker` and exposed via `/api/v1/control/outbox/poll`. Redis/Celery deferred to Phase 8 per `docs/SPEC.md` §4. |
+| LLM Provider (`MockLLMProvider` / `GeminiLLMProvider`) | **PARTIALLY IMPLEMENTED** | `MockLLMProvider` + Pydantic structured output validation + single retry + fail-safe implemented and tested (`test_step_b_controls_and_security.py`); live `GeminiLLMProvider` network calls await configured `GEMINI_API_KEY` and Phase 2+ runtime workflows. |
+| Central AI Sales Director & Plan Validator | **IMPLEMENTED AND TESTED** *(Phase 1)* | Natural-language command parser, clarification checks, deterministic Director Plan Validator (`limits/budget/compliance/approval`), and approval-queued campaign draft saving tested via API & UI. |
+| 50-Agent Registry & 4 Department Managers (`registry.py`) | **IMPLEMENTED AND TESTED** *(Registry only)* | Exact 50 agents across 4 departments (`13 + 13 + 12 + 12`) + 4 managers synced with honest `docs/SPEC.md` §3 statuses (`31 ACTIVE`, `7 MOCK-ONLY`, `7 NEEDS-PROVIDER`, `5 DISABLED-BY-POLICY`) and read-only tool boundaries. Per-agent task workflows are Phase 2–7. |
+| Provider Interfaces & Health Tracking | **PARTIALLY IMPLEMENTED** | Interfaces + mock adapters + health states (`connected`, `mocked`, `disconnected`, `rate-limited`) + `confirm_paid_tier` + LinkedIn `403` block tested; real SMTP/Apollo/Places/Voice/Calendar integrations belong to Phases 3–6+. |
+| Next.js Frontend Foundation (`apps/web`, 25 Modules) | **IMPLEMENTED AND TESTED** | Auth (`/auth`), Onboarding (`/onboarding`), Dashboard (`/`), Command Center, Departments, 50 Agents, Approvals, Company Brain, Integrations, Usage, Compliance Center, Audit Logs, Settings implemented cleanly; 14 Phase 3–10+ routes display honest DB-backed empty states. |
+| External Lead/Outreach/Voice/CRM Execution & Eval Sets | **NOT IMPLEMENTED** *(Planned Phases 2–10+)* | Intentionally deferred per `docs/SPEC.md` §17 single-phase build discipline. |
+
+---
+
+## Known Non-Blocking Backend Gaps Documented for Phase 2+
+
+1. `GET /api/v1/auth/me` does not currently include `tenant_name`.
+2. `GET /api/v1/auth/members` member-list endpoint does not exist yet (only `POST /api/v1/auth/members` exists).
+3. `GET /api/v1/workspace/overview` exposes boolean `global_kill_switch` rather than a granular count of channel/campaign-scoped active kill switches.
+
+None of these prevent Phase 1 acceptance; all 11 Phase 1 functional UI screens, RBAC roles, approval flows, and multi-scope kill switches operate against the backend.

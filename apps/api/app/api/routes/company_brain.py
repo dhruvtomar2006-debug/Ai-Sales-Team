@@ -5,7 +5,13 @@ from sqlalchemy.orm import Session
 
 from app.control.company_brain import ingest_knowledge_document, retrieve_company_knowledge
 from app.control.monitoring import write_audit_log
-from app.core.dependencies import AuthContext, get_auth_context, get_tenant_db
+from app.core.dependencies import (
+    AuthContext,
+    get_auth_context,
+    get_tenant_db,
+    require_manager_or_owner,
+    require_operator,
+)
 from app.models import CompanyProfile, KnowledgeDocument
 from app.schemas.auth import CompanyProfileUpsert
 from app.schemas.control import KnowledgeSearchRequest
@@ -47,7 +53,7 @@ def get_company_profile(
 @router.put("/onboarding/company")
 def upsert_company_profile(
     payload: CompanyProfileUpsert,
-    ctx: AuthContext = Depends(get_auth_context),
+    ctx: AuthContext = Depends(require_manager_or_owner),
     db: Session = Depends(get_tenant_db),
 ):
     """Create or update tenant Company Profile."""
@@ -108,7 +114,7 @@ async def upload_knowledge_document(
     title: str = Form(...),
     category: str = Form("general"),
     file: UploadFile = File(...),
-    ctx: AuthContext = Depends(get_auth_context),
+    ctx: AuthContext = Depends(require_operator),
     db: Session = Depends(get_tenant_db),
 ):
     """Upload and index a TXT, PDF, or DOCX file into the tenant Company Brain."""

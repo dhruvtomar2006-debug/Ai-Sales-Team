@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.sanitization import sanitize_untrusted_text
 from app.control.budget_governor import check_budget_allowance
 from app.control.company_brain import retrieve_company_knowledge
+from app.control.compliance_guard import get_active_kill_switches
 from app.models import AgentRun, AuditLog, TenantSetting
 
 
@@ -26,11 +27,17 @@ class AgentContract:
     output_schema: Dict[str, Any]
     allowed_tools: List[str]
     trigger_events: List[str]
+    emitted_events: List[str]
     dependencies: List[str]
     required_integrations: List[str]
     permission_requirements: List[str]
     approval_requirements: List[str]
     execution_limits: Dict[str, Any]
+    model: str
+    rate_limit: Dict[str, Any]
+    status: str                 # ACTIVE | MOCK-ONLY | NEEDS-PROVIDER | DISABLED-BY-POLICY
+    prompt_version: str
+    usage_counters: Dict[str, Any]
     implementation_status: str  # registered | phase1_foundation | implemented | disabled_by_policy
     test_status: str            # unit_tested | untested | blocked
     provider_status: str        # internal_ready | unconfigured | disabled_by_policy | connected
@@ -80,6 +87,7 @@ class AgentRuntime:
             campaign_id=campaign_id,
             status="running",
             trigger_event=trigger_event,
+            prompt_version=contract.prompt_version,
             input_payload=payload,
             started_at=now,
         )
@@ -87,7 +95,7 @@ class AgentRuntime:
         db.flush()
 
         # 1. Policy check
-        if contract.implementation_status == "disabled_by_policy":
+        if contract.status == "DISABLED-BY-POLICY" or contract.implementation_status == "disabled_by_policy":
             run.status = "blocked"
             run.error_message = "Agent capability is DISABLED-BY-POLICY."
             run.completed_at = datetime.now(timezone.utc)
@@ -102,9 +110,15 @@ class AgentRuntime:
 
         # 2. Kill switch & budget check
         settings = db.query(TenantSetting).filter(TenantSetting.tenant_id == tenant_id).first()
-        if settings and settings.global_kill_switch and contract.department in {"outreach", "sales_calling"}:
+        active_switches = get_active_kill_switches(
+            db,
+            tenant_id,
+            channel=str(payload.get("channel")) if payload.get("channel") else None,
+            campaign_id=campaign_id,
+        )
+        if ((settings and settings.global_kill_switch) or active_switches) and contract.department in {"outreach", "sales_calling"}:
             run.status = "blocked"
-            run.error_message = "Execution blocked: Global emergency kill switch is active."
+            run.error_message = "Execution blocked: Emergency kill switch is active."
             run.completed_at = datetime.now(timezone.utc)
             db.commit()
             return AgentExecutionResult(

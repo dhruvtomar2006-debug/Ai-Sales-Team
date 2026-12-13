@@ -1,56 +1,121 @@
 # AI Sales Department
 
-A coordinated, real-data-first, multi-tenant AI sales operating system built around **1 Central AI Sales Director**, **4 Specialist Departments**, **50 Specialist Agents**, **6 Control-Layer Capabilities**, **1 Shared Company Brain**, and **1 Shared Internal CRM**.
+A multi-tenant AI sales operating system built around **1 Central AI Sales Director**, **4 Department Managers**, **50 Specialist Agent Capabilities**, **6 Control-Layer Capabilities**, **1 Shared Company Brain**, and **1 Shared Internal CRM** — governed by [docs/SPEC.md](docs/SPEC.md) (Master Spec v2.0).
 
-> **Current Build Phase:** Phase 1 — Backend Foundation (Verified & Audited; Frontend UI & Phase 2 paused pending approval)  
-> **Audit Report:** [Phase 1 Audit Status](docs/PHASE1_AUDIT_STATUS.md) | **Blueprint:** [implement.md](implement.md) | **Agent Governance:** [CLAUDE.md](CLAUDE.md)
+> **Current Build Phase:** Phase 1 — Foundation (Steps A–E complete; awaiting Phase 1 sign-off / `phase-1-done` tag before Phase 2)  
+> **Single Source of Truth:** [docs/SPEC.md](docs/SPEC.md) | **Phase 1 Audit Status:** [docs/PHASE1_AUDIT_STATUS.md](docs/PHASE1_AUDIT_STATUS.md) | **Agent Rules:** [CLAUDE.md](CLAUDE.md)
+
+---
 
 ## Architecture Overview
 
+- **Frontend (`apps/web`):** Next.js 14 (App Router, TypeScript, Tailwind CSS, TanStack React Query, Lucide icons, Recharts)
 - **Backend (`apps/api`):** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic
-- **Frontend (`apps/web`):** Next.js App Router, TypeScript, Tailwind CSS, React Query, Recharts
-- **Database:** PostgreSQL / Supabase with Row Level Security (RLS) and non-privileged app DB access
-- **Control Layers:** AI Sales Director, Company Brain, Compliance Guard (`can_send` + Global Kill Switch), Budget & Rate Governor, Human Approval Gate (5 operating modes), Monitoring & Recovery
+- **Database:** PostgreSQL 16 + `pgvector` (`pgvector/pgvector:pg16` locally or Supabase Postgres) with non-privileged `app_user` role and `FORCE ROW LEVEL SECURITY` across all 39 tenant-scoped tables
+- **LLM & Providers:** Swappable `LLMProvider` (`MockLLMProvider` + `GeminiLLMProvider` with Pydantic structured JSON validation & single retry), mock-first provider adapters with explicit health statuses (`mocked`, `disconnected`, `disabled_by_policy`, `connected`, `rate-limited`)
+- **Events & Worker (Phase 1):** Relational `outbox_events` table + simple deterministic polling worker (`outbox_worker.py` / `POST /api/v1/control/outbox/poll`). Redis/Celery are deferred to Phase 8 per `docs/SPEC.md` §4.
 
-## Quick Start (Local Development)
+---
 
-1. Copy `.env.example` to `.env` and configure secrets (`JWT_SECRET_KEY`, `CREDENTIALS_ENCRYPTION_KEY`, `DATABASE_URL`).
-2. Start PostgreSQL (or full stack) via Docker Compose:
-   ```bash
-   docker compose up -d postgres
-   ```
-3. Run Alembic migrations and start the API:
-   ```bash
-   cd apps/api
-   alembic upgrade head
-   uvicorn app.main:app --reload --port 8000
-   ```
-4. Start the Frontend:
-   ```bash
-   cd apps/web
-   pnpm install
-   pnpm dev
-   ```
+## Prerequisites
 
-## Running Tests
+- **Python:** 3.12+
+- **Node.js & pnpm:** Node.js 20+ / 22+ and `pnpm`
+- **PostgreSQL + pgvector:** Docker Desktop (`pgvector/pgvector:pg16` container via `docker-compose.yml`) or local/Supabase PostgreSQL 16+ with `vector` extension enabled
 
-```bash
-cd apps/api
-pytest -v
+---
+
+## Environment Setup
+
+1. Copy `.env.example` to `.env` (`.env` is gitignored — never commit real secrets):
+   - Set strong local/prod secrets for `JWT_SECRET_KEY` (32+ chars) and `CREDENTIALS_ENCRYPTION_KEY`.
+   - Set `POSTGRES_ADMIN_PASSWORD` and `APP_DB_PASSWORD`.
+   - Set `DATABASE_ADMIN_URL` (superuser, used **only** by Alembic migrations) and `DATABASE_URL` (non-privileged `app_user`, used by the FastAPI application at runtime).
+2. **Optional / Future-Phase API Keys** (all default to mock/unconfigured in Phase 1):
+   - **Supabase** (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`): obtain from your Supabase Project Settings -> API if connecting managed Supabase Postgres/Auth.
+   - **Gemini API** (`GEMINI_API_KEY`, free tier first): obtain from Google AI Studio; keep `LLM_PROVIDER=mock` for offline mock execution without external calls.
+   - **Lead & Communication Providers** (`APOLLO_API_KEY`, `GOOGLE_PLACES_API_KEY`, `EMAIL_VERIFIER_API_KEY`, `SMTP_*`, `WHATSAPP_*`): leave unset in Phase 1; Phase 3+ activates real adapters behind `can_send`, `confirm_paid_tier`, and approval gates.
+
+---
+
+## Local Development Startup
+
+### 1. Start PostgreSQL (`pgvector`) & Run Migrations
+From the repository root:
+
+```powershell
+docker compose up -d postgres
 ```
+
+Wait for `ai-sales-postgres` to be healthy (host port `5433` by default), then run Alembic migrations as admin (`DATABASE_ADMIN_URL` in `.env`):
+
+```powershell
+cd apps/api
+pip install -r requirements.txt
+alembic upgrade head
+```
+
+### 2. Start Backend API & Outbox Polling Worker
+```powershell
+cd apps/api
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+> **Windows Port Note:** On Windows machines running Docker Desktop / WSL2, `wslrelay.exe` may listen on `::1:8000` and intercept `localhost:8000`. Using `127.0.0.1:8000` (or another free port such as `8010` paired with `NEXT_PUBLIC_API_URL=http://127.0.0.1:8010`) avoids port contention.
+
+To manually trigger one poll cycle of the Phase 1 outbox worker (`outbox_events`):
+- **API (Owner/Manager):** `POST /api/v1/control/outbox/poll` or via the **Audit Logs** page button (`Poll Outbox Worker`).
+- **Scheduled Celery + Redis worker:** Deferred to Phase 8 per `docs/SPEC.md` §4 & §17.
+
+### 3. Start Frontend (`apps/web`)
+```powershell
+cd apps/web
+pnpm install
+pnpm dev
+```
+
+Open `http://localhost:3000`. In Phase 1 mock mode (`LLM_PROVIDER=mock`), all workflows run without external paid APIs or outbound sends.
+
+---
+
+## Verification & Test Commands
+
+### Backend (`apps/api`)
+When `.env` is configured with the running PostgreSQL container (`ai-sales-postgres` on port `5433`), running `pytest -v` executes unit, control-layer, security, SQLite migration, and **live PostgreSQL RLS + pgvector** tests:
+
+```powershell
+cd apps/api
+python -m pytest -v
+```
+
+### Frontend (`apps/web`)
+```powershell
+cd apps/web
+pnpm typecheck
+pnpm lint
+pnpm build
+```
+
+---
+
+## Deployment Notes
+
+Dockerfiles for both services (`apps/api/Dockerfile`, `apps/web/Dockerfile`) and `docker-compose.yml` are included. Wait until Phase 8 hardening (`docs/SPEC.md` §14, §17) before exposing to public networks or real prospect data. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+---
 
 ## Documentation Index
 
-- [Product Spec](docs/PRODUCT_SPEC.md)
+- [Master Specification v2](docs/SPEC.md)
+- [Phase 1 Audit & Status](docs/PHASE1_AUDIT_STATUS.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Database & RLS](docs/DATABASE.md)
 - [API Reference](docs/API.md)
 - [50 Specialist Agents](docs/AGENTS.md)
-- [Departments](docs/DEPARTMENTS.md)
-- [Workflows](docs/WORKFLOWS.md)
-- [Integrations](docs/INTEGRATIONS.md)
-- [Security](docs/SECURITY.md)
-- [Compliance](docs/COMPLIANCE.md)
-- [Testing](docs/TESTING.md)
+- [Integrations & Providers](docs/INTEGRATIONS.md)
+- [Compliance Engine](docs/COMPLIANCE.md)
+- [Security Controls](docs/SECURITY.md)
+- [Evaluation & Quality Harness](docs/EVALS.md)
+- [Testing Guide](docs/TESTING.md)
 - [Deployment](docs/DEPLOYMENT.md)
 - [User Guide](docs/USER_GUIDE.md)

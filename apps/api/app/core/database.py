@@ -24,11 +24,18 @@ def _register_rls_listener() -> None:
     @event.listens_for(Session, "after_begin")
     def _apply_tenant_on_begin(session: Session, _transaction, connection) -> None:
         tenant_id = session.info.get("tenant_id")
-        if tenant_id and connection.dialect.name == "postgresql":
-            connection.execute(
-                text("SELECT set_config('app.current_tenant_id', :tid, true)"),
-                {"tid": tenant_id},
-            )
+        login_user_id = session.info.get("login_user_id")
+        if connection.dialect.name == "postgresql":
+            if tenant_id:
+                connection.execute(
+                    text("SELECT set_config('app.current_tenant_id', :tid, true)"),
+                    {"tid": tenant_id},
+                )
+            if login_user_id:
+                connection.execute(
+                    text("SELECT set_config('app.login_user_id', :uid, true)"),
+                    {"uid": login_user_id},
+                )
 
     _rls_listener_registered = True
 
@@ -77,6 +84,13 @@ def set_tenant_context(db: Session, tenant_id: str) -> None:
     db.info["tenant_id"] = tenant_id
     if db.bind is not None and db.bind.dialect.name == "postgresql":
         db.execute(text("SELECT set_config('app.current_tenant_id', :tid, true)"), {"tid": tenant_id})
+
+
+def set_login_user_context(db: Session, user_id: str) -> None:
+    """Bind verified user_id strictly for login membership lookup under PostgreSQL RLS."""
+    db.info["login_user_id"] = user_id
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        db.execute(text("SELECT set_config('app.login_user_id', :uid, true)"), {"uid": user_id})
 
 
 def get_db() -> Generator[Session, None, None]:

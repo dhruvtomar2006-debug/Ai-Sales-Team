@@ -1,7 +1,7 @@
-"""FastAPI auth and tenant-scoped DB dependencies."""
+"""FastAPI auth, 4-role RBAC enforcement, and tenant-scoped DB dependencies."""
 
 from dataclasses import dataclass
-from typing import Generator
+from typing import Callable, Generator
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_session_factory, set_tenant_context
 from app.core.security import decode_access_token
 from app.models import TenantMembership, User
+
+VALID_ROLES = ("owner", "manager", "human_sdr", "viewer")
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -49,6 +51,7 @@ def get_auth_context(
     SessionLocal = get_session_factory()
     db = SessionLocal()
     try:
+        set_tenant_context(db, tenant_id)
         user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
         if user is None:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found.")
@@ -78,11 +81,20 @@ def get_tenant_db(ctx: AuthContext = Depends(get_auth_context)) -> Generator[Ses
         db.close()
 
 
-def require_owner(ctx: AuthContext = Depends(get_auth_context)) -> AuthContext:
-    """Restrict sensitive actions (kill switch, approvals, credentials) to owners/admins."""
-    if ctx.role not in {"owner", "admin"}:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Owner or admin role required for this action.",
-        )
-    return ctx
+def require_roles(*allowed_roles: str) -> Callable[[AuthContext], AuthContext]:
+    """Least-privilege RBAC dependency factory for the 4 canonical roles."""
+
+    def _checker(ctx: AuthContext = Depends(get_auth_context)) -> AuthContext:
+        if ctx.role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Role '{ctx.role}' is not permitted for this action. Required: {', '.join(allowed_roles)}.",
+            )
+        return ctx
+
+    return _checker
+
+
+require_owner = require_roles("owner")
+require_manager_or_owner = require_roles("owner", "manager")
+require_operator = require_roles("owner", "manager", "human_sdr")

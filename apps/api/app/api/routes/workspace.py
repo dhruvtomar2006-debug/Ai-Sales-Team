@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.agents.registry import ALL_50_AGENTS
 from app.control.monitoring import emit_outbox_event, write_audit_log
-from app.core.dependencies import AuthContext, get_auth_context, get_tenant_db
+from app.core.dependencies import AuthContext, get_auth_context, get_tenant_db, require_manager_or_owner
 from app.models import (
     ApprovalRequest,
     CallRecord,
@@ -83,7 +83,7 @@ def list_campaigns(ctx: AuthContext = Depends(get_auth_context), db: Session = D
 @router.post("/campaigns", status_code=201)
 def create_campaign_draft(
     payload: CampaignCreateRequest,
-    ctx: AuthContext = Depends(get_auth_context),
+    ctx: AuthContext = Depends(require_manager_or_owner),
     db: Session = Depends(get_tenant_db),
 ):
     allowed_channels = {"email", "whatsapp", "sms", "voice", "linkedin"}

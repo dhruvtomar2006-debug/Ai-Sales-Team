@@ -16,11 +16,15 @@ out/
 dist/
 build/
 .turbo/
+*.tsbuildinfo
+next-env.d.ts
 npm-debug.log*
 pnpm-debug.log*
 
 # Secrets & Environment
 .env
+.env.*
+!.env.example
 .env.local
 .env.*.local
 *.pem

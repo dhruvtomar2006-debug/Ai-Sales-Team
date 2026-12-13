@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models import AuditLog, DailyUsage, TenantSetting, UsageMetering
+from app.models import AuditLog, CostLedger, DailyUsage, TenantSetting, UsageMetering
 
 
 @dataclass(frozen=True)
@@ -81,9 +81,15 @@ def record_usage(
     units: int = 1,
     cost_usd: float = 0.0,
     agent_id: str | None = None,
+    agent_run_id: str | None = None,
+    model: str | None = None,
+    input_tokens: int = 0,
+    output_tokens: int = 0,
+    is_mock: bool = False,
     is_measured: bool = True,
+    correlation_id: str | None = None,
 ) -> None:
-    """Record metered provider usage and update daily rollup."""
+    """Record metered provider usage, CostLedger entry, and daily rollup."""
     today = datetime.now(timezone.utc).date()
     db.add(
         UsageMetering(
@@ -94,6 +100,23 @@ def record_usage(
             units=units,
             cost_usd=cost_usd,
             is_measured=is_measured,
+        )
+    )
+    db.add(
+        CostLedger(
+            tenant_id=tenant_id,
+            provider_key=provider_key,
+            model=model,
+            agent_id=agent_id,
+            agent_run_id=agent_run_id,
+            operation=operation,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            units=units,
+            cost_usd=cost_usd,
+            is_mock=is_mock,
+            is_measured=is_measured,
+            correlation_id=correlation_id,
         )
     )
     daily = (

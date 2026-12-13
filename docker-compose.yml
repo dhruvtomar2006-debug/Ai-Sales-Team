@@ -1,13 +1,13 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     container_name: ai-sales-postgres
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-local_dev_pg_admin}
       POSTGRES_DB: ai_sales_dept
     ports:
-      - "5432:5432"
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -24,8 +24,8 @@ services:
     env_file:
       - .env.example
     environment:
-      DATABASE_URL: postgresql+psycopg2://app_user:app_password@postgres:5432/ai_sales_dept
-      DATABASE_ADMIN_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/ai_sales_dept
+      DATABASE_URL: postgresql+psycopg2://app_user:${APP_DB_PASSWORD:-app_password}@postgres:5432/ai_sales_dept
+      DATABASE_ADMIN_URL: postgresql+psycopg2://postgres:${POSTGRES_ADMIN_PASSWORD:-local_dev_pg_admin}@postgres:5432/ai_sales_dept
     ports:
       - "8000:8000"
     depends_on:

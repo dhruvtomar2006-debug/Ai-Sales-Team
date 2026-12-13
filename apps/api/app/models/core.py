@@ -193,11 +193,17 @@ class AgentDefinitionRecord(Base, TimestampMixin):
     output_schema: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     allowed_tools: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
     trigger_events: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
+    emitted_events: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
     dependencies: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
     required_integrations: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
     permission_requirements: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
     approval_requirements: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
     execution_limits: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    model: Mapped[str] = mapped_column(String(80), default="gemini-2.0-flash", nullable=False)
+    rate_limit: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(String(40), default="ACTIVE", nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String(40), default="v1.0.0", nullable=False)
+    usage_counters: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     implementation_status: Mapped[str] = mapped_column(String(40), nullable=False)
     test_status: Mapped[str] = mapped_column(String(40), nullable=False)
     provider_status: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -216,6 +222,11 @@ class AgentRun(Base, TimestampMixin, TenantScopedMixin):
     )
     status: Mapped[str] = mapped_column(String(40), default="queued", nullable=False, index=True)
     trigger_event: Mapped[Optional[str]] = mapped_column(String(120))
+    correlation_id: Mapped[Optional[str]] = mapped_column(String(80), index=True)
+    prompt_version: Mapped[Optional[str]] = mapped_column(String(40))
+    tokens_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    tool_calls_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
     input_payload: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     output_payload: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON)
     error_message: Mapped[Optional[str]] = mapped_column(Text)
@@ -526,6 +537,7 @@ class ChannelConsent(Base, TimestampMixin, TenantScopedMixin):
     channel: Mapped[str] = mapped_column(String(30), nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="unknown", nullable=False)  # opted_in|opted_out|unknown
     country_code: Mapped[Optional[str]] = mapped_column(String(10))
+    lawful_basis: Mapped[Optional[str]] = mapped_column(String(80))
     source: Mapped[Optional[str]] = mapped_column(String(200))
 
 
@@ -673,3 +685,71 @@ class AuditLog(Base, TimestampMixin, TenantScopedMixin):
     resource_type: Mapped[str] = mapped_column(String(80), nullable=False)
     resource_id: Mapped[Optional[str]] = mapped_column(String(80))
     details_json: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+# 39. cost_ledger
+class CostLedger(Base, TimestampMixin, TenantScopedMixin):
+    __tablename__ = "cost_ledger"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    provider_key: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    model: Mapped[Optional[str]] = mapped_column(String(80))
+    agent_id: Mapped[Optional[str]] = mapped_column(String(80), index=True)
+    agent_run_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("agent_runs.id", ondelete="SET NULL"), index=True
+    )
+    operation: Mapped[str] = mapped_column(String(100), nullable=False)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    units: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    is_mock: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_measured: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    correlation_id: Mapped[Optional[str]] = mapped_column(String(80), index=True)
+
+
+# 40. prompt_versions
+class PromptVersion(Base, TimestampMixin, TenantScopedMixin):
+    __tablename__ = "prompt_versions"
+    __table_args__ = (UniqueConstraint("tenant_id", "agent_id", "version", name="uq_prompt_version"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    agent_id: Mapped[str] = mapped_column(
+        String(80), ForeignKey("agent_definitions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version: Mapped[str] = mapped_column(String(40), nullable=False)
+    file_path: Mapped[str] = mapped_column(String(300), nullable=False)
+    checksum_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    notes: Mapped[Optional[str]] = mapped_column(Text)
+
+
+# 41. eval_runs
+class EvalRun(Base, TimestampMixin, TenantScopedMixin):
+    __tablename__ = "eval_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    dataset_name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    agent_id: Mapped[Optional[str]] = mapped_column(String(80), index=True)
+    prompt_version: Mapped[Optional[str]] = mapped_column(String(40))
+    total_cases: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    passed_cases: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    threshold: Mapped[float] = mapped_column(Float, default=0.9, nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    details_json: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+
+# 42. kill_switches
+class KillSwitch(Base, TimestampMixin, TenantScopedMixin):
+    __tablename__ = "kill_switches"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    scope_type: Mapped[str] = mapped_column(String(30), nullable=False, index=True)  # global|tenant|channel|campaign
+    scope_id: Mapped[Optional[str]] = mapped_column(String(120), index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    activated_by_user_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    deactivated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))

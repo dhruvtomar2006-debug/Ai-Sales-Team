@@ -29,10 +29,22 @@ class CanSendCheckRequest(BaseModel):
     channel: str
     recipient_identifier: str
     contact_id: Optional[str] = None
+    campaign_id: Optional[str] = None
+    action: str = "send"
     country_code: Optional[str] = None
     recipient_timezone: Optional[str] = None
     has_unsubscribe_mechanism: bool = True
     has_approved_template: bool = False
+    registry_status: str = "clear"
+    attempt_count_today: int = Field(default=0, ge=0)
+    approval_granted: bool = False
+    estimated_cost_usd: float = Field(default=0.0, ge=0.0)
+
+
+class KillSwitchCreateRequest(BaseModel):
+    scope_type: str = Field(pattern="^(global|tenant|channel|campaign)$")
+    scope_id: Optional[str] = None
+    reason: str = Field(min_length=2, max_length=500)
 
 
 class ApprovalDecisionRequest(BaseModel):
