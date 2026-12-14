@@ -37,6 +37,7 @@ export default function InboxPage() {
 
   const [selectedThreadId, setSelectedThreadId] = useState<string>("");
   const [replyText, setReplyText] = useState<string>("");
+  const [takeoverMsg, setTakeoverMsg] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<SimulateReplyResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -109,6 +110,24 @@ export default function InboxPage() {
     },
   });
 
+  const takeoverMutation = useMutation({
+    mutationFn: ({ threadId, enabled }: { threadId: string; enabled: boolean }) =>
+      apiFetch<{ thread_id: string; assigned_to_human: boolean; cancelled_scheduled: number }>(
+        `/api/v1/threads/${threadId}/takeover`,
+        { method: "POST", body: JSON.stringify({ enabled }) }
+      ),
+    onSuccess: async (res) => {
+      setErrorMsg(null);
+      setTakeoverMsg(
+        res.assigned_to_human
+          ? `Human takeover enabled on thread (${res.cancelled_scheduled} scheduled follow-up(s) paused).`
+          : "Human takeover cleared; thread returned to compliant queue."
+      );
+      await qc.invalidateQueries({ queryKey: ["workspace-inbox"] });
+    },
+    onError: (err) => setErrorMsg(formatApiError(err, "Human takeover update failed.")),
+  });
+
   const leadsById = new Map((leadsQuery.data?.items || []).map((l) => [l.id, l]));
   const companiesById = new Map((companiesQuery.data?.items || []).map((c) => [c.id, c]));
   const threads = threadsQuery.data?.items || [];
@@ -154,6 +173,7 @@ export default function InboxPage() {
         />
       )}
       {errorMsg && <InlineAlert tone="error" title="Simulation Error" message={errorMsg} />}
+      {takeoverMsg && <InlineAlert tone="info" message={takeoverMsg} />}
 
       {lastResult && (
         <InlineAlert
@@ -307,6 +327,19 @@ export default function InboxPage() {
                         onClick={() => simulateReplyMutation.mutate()}
                       >
                         {simulateReplyMutation.isPending ? "Classifying..." : "Submit Simulated Reply"}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={takeoverMutation.isPending}
+                        onClick={() => {
+                          const current = threads.find((t) => t.id === selectedThreadId);
+                          takeoverMutation.mutate({ threadId: selectedThreadId, enabled: !(current?.assigned_to_human) });
+                        }}
+                      >
+                        {threads.find((t) => t.id === selectedThreadId)?.assigned_to_human
+                          ? "Release Human Takeover"
+                          : "Pause Agents (Human Takeover)"}
                       </Button>
                       {getThreadContextLabel(selectedThreadId).leadId && (
                         <Link href={`/meetings?leadId=${getThreadContextLabel(selectedThreadId).leadId}`}>

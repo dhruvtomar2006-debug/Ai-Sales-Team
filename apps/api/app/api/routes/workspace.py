@@ -229,10 +229,20 @@ def list_messages(ctx: AuthContext = Depends(get_auth_context), db: Session = De
 
 @router.get("/calls")
 def list_calls(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_tenant_db)):
-    rows = db.query(CallRecord).filter(CallRecord.tenant_id == ctx.tenant_id).all()
+    rows = db.query(CallRecord).filter(CallRecord.tenant_id == ctx.tenant_id).order_by(CallRecord.created_at.desc()).all()
     return {
         "items": [
-            {"id": r.id, "direction": r.direction, "status": r.status, "transcript_status": r.transcript_status}
+            {
+                "id": r.id,
+                "lead_id": r.lead_id,
+                "direction": r.direction,
+                "status": r.status,
+                "provider_call_sid": r.provider_call_sid,
+                "recording_consent_verified": r.recording_consent_verified,
+                "transcript_status": r.transcript_status,
+                "language_detected": r.language_detected,
+                "analysis": r.analysis_json,
+            }
             for r in rows
         ]
     }

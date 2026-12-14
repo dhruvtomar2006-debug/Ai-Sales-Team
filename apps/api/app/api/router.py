@@ -11,6 +11,7 @@ from app.api.routes import (
     health,
     phase2_slice,
     phase3_phase4,
+    phase5_phase6,
     providers,
     workspace,
 )
@@ -26,3 +27,4 @@ api_router.include_router(providers.router)
 api_router.include_router(workspace.router)
 api_router.include_router(phase2_slice.router)
 api_router.include_router(phase3_phase4.router)
+api_router.include_router(phase5_phase6.router)

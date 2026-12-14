@@ -24,7 +24,7 @@ class VerifyEmailRequest(BaseModel):
 
 
 class EvalRunRequest(BaseModel):
-    dataset_name: str = Field(default="all", pattern="^(all|reply_classification|campaign_parsing|lead_scoring)$")
+    dataset_name: str = Field(default="all", pattern="^(all|reply_classification|campaign_parsing|lead_scoring|voice_safety)$")
 
 
 class CampaignBuilderRequest(BaseModel):

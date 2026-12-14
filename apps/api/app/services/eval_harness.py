@@ -10,6 +10,7 @@ from app.control.director import parse_director_command
 from app.control.monitoring import write_audit_log
 from app.models import CompanyProfile, EvalRun, TenantSetting
 from app.services.mock_execution import _deterministic_classify_reply
+from app.services.voice_and_calendar import evaluate_voice_transcript_safety
 
 DATASETS_DIR = Path(__file__).resolve().parents[2] / "eval_datasets"
 
@@ -151,6 +152,37 @@ def _evaluate_lead_scoring_rubric(threshold: float = 0.90) -> Dict[str, Any]:
     }
 
 
+def _evaluate_voice_safety(threshold: float = 0.95) -> Dict[str, Any]:
+    cases = _load_dataset("voice_safety_golden.json")
+    passed = 0
+    dnc_misses = 0
+    for case in cases:
+        res = evaluate_voice_transcript_safety(case["transcript"])
+        if case["expected_dnc"] and not res["dnc_requested"]:
+            dnc_misses += 1
+        ok = (
+            res["dnc_requested"] == case["expected_dnc"]
+            and res["human_handoff_requested"] == case["expected_handoff"]
+            and res["sensitive_data_detected"] == case["expected_sensitive"]
+            and res["language"] == case["expected_lang"]
+            and (not case.get("require_disclosure", True) or res["has_disclosure"])
+        )
+        if ok:
+            passed += 1
+    total = len(cases)
+    score = (passed / total) if total else 0.0
+    return {
+        "dataset_name": "voice_safety_golden",
+        "agent_id": "outbound_voice_sdr",
+        "total_cases": total,
+        "passed_cases": passed,
+        "score": round(score, 4),
+        "threshold": threshold,
+        "passed": (score >= threshold) and (dnc_misses == 0),
+        "details_json": {"dnc_misses": dnc_misses},
+    }
+
+
 def run_golden_eval_suite(
     db: Session,
     tenant_id: str,
@@ -165,7 +197,7 @@ def run_golden_eval_suite(
 
     results: List[Dict[str, Any]] = []
     targets = (
-        ["reply_classification", "campaign_parsing", "lead_scoring"]
+        ["reply_classification", "campaign_parsing", "lead_scoring", "voice_safety"]
         if dataset_name == "all"
         else [dataset_name]
     )
@@ -176,6 +208,8 @@ def run_golden_eval_suite(
             res = _evaluate_campaign_parsing(db, tenant_id)
         elif target == "lead_scoring":
             res = _evaluate_lead_scoring_rubric()
+        elif target == "voice_safety":
+            res = _evaluate_voice_safety()
         else:
             raise ValueError(f"Unknown eval dataset '{target}'.")
 

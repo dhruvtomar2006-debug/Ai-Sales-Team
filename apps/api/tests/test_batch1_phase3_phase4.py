@@ -193,9 +193,10 @@ def test_phase3_discovery_credit_caps_enrichment_dedup_and_evals(client):
     assert eval_res.status_code == 201, eval_res.text
     eval_data = eval_res.json()
     assert eval_data["all_passed"] is True
-    assert len(eval_data["results"]) == 3
+    assert len(eval_data["results"]) == 4
     for item in eval_data["results"]:
-        assert item["total_cases"] == 50
+        expected_cases = 30 if item["dataset_name"] == "voice_safety_golden" else 50
+        assert item["total_cases"] == expected_cases
         assert item["score"] >= 0.90
         assert item["passed"] is True
         if item["dataset_name"] == "reply_classification_golden":

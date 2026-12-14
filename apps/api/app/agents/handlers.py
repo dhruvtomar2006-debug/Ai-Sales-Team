@@ -19,6 +19,7 @@ from app.services.mock_execution import (
     process_simulated_reply,
 )
 from app.services.normalization import normalize_domain, normalize_email
+from app.services.voice_and_calendar import analyze_call_transcript, initiate_outbound_call
 
 
 def _handle_lead_discovery(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
@@ -204,6 +205,28 @@ def _handle_company_enrichment(db: Session, tenant_id: str, payload: Dict[str, A
     )
 
 
+def _handle_outbound_voice(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    return initiate_outbound_call(
+        db=db,
+        tenant_id=tenant_id,
+        lead_id=_unwrap_runtime_str(payload["lead_id"]),
+        use_mock=bool(payload.get("use_mock", True)),
+        recording_consent_verified=bool(payload.get("recording_consent_verified", True)),
+        country_code=_unwrap_runtime_str(payload.get("country_code")) or None,
+        recipient_timezone=_unwrap_runtime_str(payload.get("recipient_timezone")) or None,
+    )
+
+
+def _handle_call_analysis(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    return analyze_call_transcript(
+        db=db,
+        tenant_id=tenant_id,
+        call_id=_unwrap_runtime_str(payload["call_id"]),
+        transcript_text=_unwrap_runtime_str(payload.get("transcript_text") or ""),
+        recording_consent_verified=bool(payload.get("recording_consent_verified", True)),
+    )
+
+
 def register_phase2_handlers(runtime: AgentRuntime) -> AgentRuntime:
     """Attach verified specialist handlers onto an AgentRuntime instance."""
     runtime.register_handler("lead_discovery", _handle_lead_discovery)
@@ -217,6 +240,8 @@ def register_phase2_handlers(runtime: AgentRuntime) -> AgentRuntime:
     runtime.register_handler("sales_copywriting", _handle_draft_copywriting)
     runtime.register_handler("email_outreach", _handle_email_outreach)
     runtime.register_handler("reply_classification", _handle_reply_classification)
+    runtime.register_handler("outbound_voice_sdr", _handle_outbound_voice)
+    runtime.register_handler("call_analysis", _handle_call_analysis)
     runtime.register_handler("appointment_booking", _handle_appointment_booking)
     runtime.register_handler("activity_logging", _handle_activity_logging)
     runtime.register_handler("sales_reporting", _handle_sales_reporting)

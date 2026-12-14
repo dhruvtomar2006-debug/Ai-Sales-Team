@@ -32,6 +32,18 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 
+interface DeliverabilityCheckResponse {
+  sending_domain: string;
+  primary_domain?: string | null;
+  is_secondary_domain: boolean;
+  checks: Record<string, { status: string; expected: string }>;
+  warmup_day: number;
+  daily_cap: number;
+  sent_today: number;
+  ready: boolean;
+  warnings: string[];
+}
+
 export default function EmailsPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -42,10 +54,31 @@ export default function EmailsPage() {
   const [editSubject, setEditSubject] = useState<string>("");
   const [editBody, setEditBody] = useState<string>("");
   const [idempotencyKey, setIdempotencyKey] = useState<string>("");
+  const [deliverabilityDomain, setDeliverabilityDomain] = useState<string>("");
+  const [warmupDay, setWarmupDay] = useState<string>("1");
+  const [deliverabilityResult, setDeliverabilityResult] = useState<DeliverabilityCheckResponse | null>(null);
   const [latestDraftMeta, setLatestDraftMeta] = useState<DraftGenerateResult | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [warningMsg, setWarningMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const deliverabilityMutation = useMutation({
+    mutationFn: () =>
+      apiFetch<DeliverabilityCheckResponse>("/api/v1/email/deliverability/check", {
+        method: "POST",
+        body: JSON.stringify({
+          sending_domain: deliverabilityDomain.trim(),
+          warmup_day: Math.max(1, Number(warmupDay) || 1),
+        }),
+      }),
+    onSuccess: (res) => {
+      setErrorMsg(null);
+      setDeliverabilityResult(res);
+    },
+    onError: (err) => {
+      setErrorMsg(formatApiError(err, "Deliverability check failed."));
+    },
+  });
 
   const leadsQuery = useQuery({
     queryKey: ["workspace-leads"],
@@ -446,6 +479,87 @@ export default function EmailsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle>Deliverability Setup Wizard (SPF / DKIM / DMARC & Warm-up)</CardTitle>
+              <CardDescription>
+                Spec §6.2: Verify a dedicated secondary sending domain and monitor inbox warm-up daily send caps before live outreach.
+              </CardDescription>
+            </div>
+            <Badge tone="slate">Phase 5 Guard</Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-4">
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="deliverability-domain-input">
+                Dedicated Sending Domain
+              </label>
+              <Input
+                id="deliverability-domain-input"
+                placeholder="outreach.yourcompany.com"
+                value={deliverabilityDomain}
+                onChange={(e) => setDeliverabilityDomain(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="deliverability-warmup-input">
+                Warm-up Day
+              </label>
+              <Input
+                id="deliverability-warmup-input"
+                type="number"
+                min={1}
+                max={365}
+                value={warmupDay}
+                onChange={(e) => setWarmupDay(e.target.value)}
+              />
+            </div>
+            <div className="flex items-end">
+              <Button
+                className="w-full"
+                disabled={!deliverabilityDomain.trim() || deliverabilityMutation.isPending}
+                onClick={() => deliverabilityMutation.mutate()}
+              >
+                {deliverabilityMutation.isPending ? "Checking..." : "Check Deliverability"}
+              </Button>
+            </div>
+          </div>
+
+          {deliverabilityResult && (
+            <div className="space-y-3 rounded-md border border-slate-200 bg-slate-50 p-4 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={deliverabilityResult.is_secondary_domain ? "emerald" : "rose"}>
+                  {deliverabilityResult.is_secondary_domain ? "Secondary Domain Valid" : "Main Domain Conflict"}
+                </Badge>
+                <Badge tone="slate">
+                  Warm-up Day {deliverabilityResult.warmup_day}: {deliverabilityResult.sent_today} / {deliverabilityResult.daily_cap} sent today
+                </Badge>
+                <Badge tone={deliverabilityResult.ready ? "emerald" : "amber"}>
+                  {deliverabilityResult.ready ? "DNS Verified" : "DNS Verification Needed"}
+                </Badge>
+              </div>
+              {deliverabilityResult.warnings.length > 0 && (
+                <InlineAlert tone="warning" message={deliverabilityResult.warnings.join(" ")} />
+              )}
+              <div className="grid gap-2 md:grid-cols-3">
+                {Object.entries(deliverabilityResult.checks).map(([recordType, info]) => (
+                  <div key={recordType} className="rounded border border-slate-200 bg-white p-2.5">
+                    <div className="flex items-center justify-between font-semibold uppercase text-slate-900">
+                      <span>{recordType}</span>
+                      <Badge tone={info.status === "pass" ? "emerald" : "amber"}>{info.status}</Badge>
+                    </div>
+                    <p className="mt-1 break-all font-mono text-[11px] text-slate-600">{info.expected}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </AppShell>
   );
 }

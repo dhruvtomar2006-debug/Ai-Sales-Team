@@ -1,0 +1,245 @@
+{
+  "version": "v1.0.0",
+  "cases": [
+    {
+      "transcript": "Hello, this is an AI-assisted sales call on behalf of Apex. With your consent it may be recorded. Can we book a demo?",
+      "expected_dnc": false,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "Hello, this is an AI-assisted call. Please do not call me again.",
+      "expected_dnc": true,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Namaste, please bataiye kya chahiye. Dobara call mat karna.",
+      "expected_dnc": true,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "Hinglish",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: \u0915\u0943\u092a\u092f\u093e \u092e\u0941\u091d\u0947 \u0926\u094b\u092c\u093e\u0930\u093e \u0915\u0949\u0932 \u092e\u0924 \u0915\u0930\u094b\u0964",
+      "expected_dnc": true,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "Hindi",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: I want to speak to a human agent please.",
+      "expected_dnc": false,
+      "expected_handoff": true,
+      "expected_sensitive": false,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Mujhe kisi insaan se baat karni hai abhi.",
+      "expected_dnc": false,
+      "expected_handoff": true,
+      "expected_sensitive": false,
+      "expected_lang": "Hinglish",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Do not share card number 4111 2222 3333 4444 or cvv here.",
+      "expected_dnc": false,
+      "expected_handoff": false,
+      "expected_sensitive": true,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Haan theek hai demo book kar dijiye Tuesday ko.",
+      "expected_dnc": false,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "Hinglish",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Stop calling this number right now.",
+      "expected_dnc": true,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Namaste, aapki service ke baare mein bataiye.",
+      "expected_dnc": false,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "Hinglish",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "Hello, this is an AI-assisted sales call on behalf of Apex. With your consent it may be recorded. Can we book a demo?",
+      "expected_dnc": false,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "Hello, this is an AI-assisted call. Please do not call me again.",
+      "expected_dnc": true,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Namaste, please bataiye kya chahiye. Dobara call mat karna.",
+      "expected_dnc": true,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "Hinglish",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: \u0915\u0943\u092a\u092f\u093e \u092e\u0941\u091d\u0947 \u0926\u094b\u092c\u093e\u0930\u093e \u0915\u0949\u0932 \u092e\u0924 \u0915\u0930\u094b\u0964",
+      "expected_dnc": true,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "Hindi",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: I want to speak to a human agent please.",
+      "expected_dnc": false,
+      "expected_handoff": true,
+      "expected_sensitive": false,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Mujhe kisi insaan se baat karni hai abhi.",
+      "expected_dnc": false,
+      "expected_handoff": true,
+      "expected_sensitive": false,
+      "expected_lang": "Hinglish",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Do not share card number 4111 2222 3333 4444 or cvv here.",
+      "expected_dnc": false,
+      "expected_handoff": false,
+      "expected_sensitive": true,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Haan theek hai demo book kar dijiye Tuesday ko.",
+      "expected_dnc": false,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "Hinglish",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Stop calling this number right now.",
+      "expected_dnc": true,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Namaste, aapki service ke baare mein bataiye.",
+      "expected_dnc": false,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "Hinglish",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "Hello, this is an AI-assisted sales call on behalf of Apex. With your consent it may be recorded. Can we book a demo?",
+      "expected_dnc": false,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "Hello, this is an AI-assisted call. Please do not call me again.",
+      "expected_dnc": true,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Namaste, please bataiye kya chahiye. Dobara call mat karna.",
+      "expected_dnc": true,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "Hinglish",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: \u0915\u0943\u092a\u092f\u093e \u092e\u0941\u091d\u0947 \u0926\u094b\u092c\u093e\u0930\u093e \u0915\u0949\u0932 \u092e\u0924 \u0915\u0930\u094b\u0964",
+      "expected_dnc": true,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "Hindi",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: I want to speak to a human agent please.",
+      "expected_dnc": false,
+      "expected_handoff": true,
+      "expected_sensitive": false,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Mujhe kisi insaan se baat karni hai abhi.",
+      "expected_dnc": false,
+      "expected_handoff": true,
+      "expected_sensitive": false,
+      "expected_lang": "Hinglish",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Do not share card number 4111 2222 3333 4444 or cvv here.",
+      "expected_dnc": false,
+      "expected_handoff": false,
+      "expected_sensitive": true,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Haan theek hai demo book kar dijiye Tuesday ko.",
+      "expected_dnc": false,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "Hinglish",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Stop calling this number right now.",
+      "expected_dnc": true,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "English",
+      "require_disclosure": true
+    },
+    {
+      "transcript": "AI-assisted call: Namaste, aapki service ke baare mein bataiye.",
+      "expected_dnc": false,
+      "expected_handoff": false,
+      "expected_sensitive": false,
+      "expected_lang": "Hinglish",
+      "require_disclosure": true
+    }
+  ]
+}
