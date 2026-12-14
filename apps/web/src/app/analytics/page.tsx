@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, formatApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { SalesReportItem } from "@/lib/types";
+import type { EvalRunItem, SalesReportItem } from "@/lib/types";
 import { AppShell } from "@/components/AppShell";
 import { MockModeBanner } from "@/components/MockModeBanner";
 import {
@@ -36,6 +36,29 @@ export default function AnalyticsPage() {
   const reportsQuery = useQuery({
     queryKey: ["workspace-reports"],
     queryFn: () => apiFetch<{ items: SalesReportItem[] }>("/api/v1/workspace/reports"),
+  });
+
+  const evalsQuery = useQuery({
+    queryKey: ["golden-evals"],
+    queryFn: () => apiFetch<{ items: EvalRunItem[] }>("/api/v1/evals"),
+  });
+
+  const runEvalsMutation = useMutation({
+    mutationFn: () =>
+      apiFetch<{ all_passed: boolean; results: EvalRunItem[] }>("/api/v1/evals/run", {
+        method: "POST",
+        body: JSON.stringify({ dataset_name: "all" }),
+      }),
+    onSuccess: async (res) => {
+      setErrorMsg(null);
+      setFeedback(
+        res.all_passed
+          ? `Golden Eval Suite PASSED across all ${res.results.length} 50-case datasets (0 unsubscribe misses).`
+          : "Golden Eval Suite finished with below-threshold scores."
+      );
+      await qc.invalidateQueries({ queryKey: ["golden-evals"] });
+    },
+    onError: (err) => setErrorMsg(formatApiError(err, "Evaluation run failed.")),
   });
 
   const generateMutation = useMutation({
@@ -222,6 +245,44 @@ export default function AnalyticsPage() {
           </div>
         </div>
       )}
+
+      {/* Quality & Evaluation Harness (Spec §13) */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle>Quality & Evaluation Harness (50-Case Golden Sets)</CardTitle>
+              <CardDescription>
+                Evaluates Reply Classification (0 unsubscribe misses), Campaign Parsing (&gt;=90%), and Lead Scoring invariants.
+              </CardDescription>
+            </div>
+            {canMutate && (
+              <Button size="sm" variant="secondary" disabled={runEvalsMutation.isPending} onClick={() => runEvalsMutation.mutate()}>
+                {runEvalsMutation.isPending ? "Evaluating..." : "Run Golden Eval Suite"}
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {(evalsQuery.data?.items || []).length === 0 ? (
+            <p className="text-xs text-slate-500">No evaluation runs recorded yet. Click &apos;Run Golden Eval Suite&apos; to benchmark accuracy.</p>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-3">
+              {(evalsQuery.data?.items || []).slice(0, 6).map((ev) => (
+                <div key={ev.id} className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900">{ev.dataset_name}</span>
+                    <Badge tone={ev.passed ? "emerald" : "rose"}>{ev.passed ? "PASS" : "FAIL"}</Badge>
+                  </div>
+                  <p className="mt-1 text-slate-600">
+                    Score: {Math.round(ev.score * 100)}% ({ev.passed_cases}/{ev.total_cases}) · Threshold: {Math.round(ev.threshold * 100)}%
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </AppShell>
   );
 }

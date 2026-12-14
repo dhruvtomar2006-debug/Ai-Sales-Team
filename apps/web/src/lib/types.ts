@@ -384,3 +384,37 @@ export interface LeadTimelineResponse {
     metadata?: Record<string, unknown>;
   }>;
 }
+
+export interface EvalRunItem {
+  id: string;
+  dataset_name: string;
+  agent_id: string | null;
+  prompt_version: string | null;
+  total_cases: number;
+  passed_cases: number;
+  score: number;
+  threshold: number;
+  passed: boolean;
+  details: Record<string, unknown>;
+  created_at?: string;
+}
+
+export interface PlannerQueueResponse {
+  department_workload: Record<string, { pending: number; completed: number; cancelled: number }>;
+  tasks: Array<{
+    id: string;
+    campaign_id: string | null;
+    agent_id: string;
+    department: string;
+    priority: number;
+    status: string;
+    created_at: string;
+  }>;
+  scheduled_actions: Array<{
+    id: string;
+    action_type: string;
+    run_at: string;
+    status: string;
+    payload: Record<string, unknown>;
+  }>;
+}

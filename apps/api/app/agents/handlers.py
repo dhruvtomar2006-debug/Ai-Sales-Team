@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from app.control.company_brain import retrieve_company_knowledge
 from app.models import Company, Lead, LeadEvent
 from app.runtime.agent_runtime import AgentContract, AgentRuntime
+from app.providers.lead_sources import discover_and_store_leads
+from app.services.enrichment import enrich_company_from_website
 from app.services.csv_importer import import_leads_from_csv, mock_verify_email_status
 from app.services.draft_service import generate_personalized_email_draft
 from app.services.lead_qualification import score_and_qualify_lead
@@ -159,9 +161,55 @@ def _handle_sales_reporting(db: Session, tenant_id: str, payload: Dict[str, Any]
     }
 
 
+def _unwrap_runtime_str(val: Any) -> str:
+    return (
+        str(val or "")
+        .replace("<untrusted_prospect_data>", "")
+        .replace("</untrusted_prospect_data>", "")
+        .strip()
+    )
+
+
+def _handle_apollo_research(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    icp = payload.get("icp_schema") or {}
+    query = _unwrap_runtime_str(icp.get("industry") if isinstance(icp, dict) else payload.get("query") or "SaaS")
+    return discover_and_store_leads(
+        db=db,
+        tenant_id=tenant_id,
+        provider="apollo",
+        query=query or "SaaS",
+        limit=int(payload.get("limit", 5)),
+        use_mock=bool(payload.get("use_mock", True)),
+    )
+
+
+def _handle_google_maps_research(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    return discover_and_store_leads(
+        db=db,
+        tenant_id=tenant_id,
+        provider="google_places",
+        query=_unwrap_runtime_str(payload.get("query") or "business"),
+        location=_unwrap_runtime_str(payload.get("location") or "Bengaluru"),
+        limit=int(payload.get("limit", 5)),
+        use_mock=bool(payload.get("use_mock", True)),
+    )
+
+
+def _handle_company_enrichment(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    return enrich_company_from_website(
+        db=db,
+        tenant_id=tenant_id,
+        company_id=_unwrap_runtime_str(payload["company_id"]),
+        use_mock=bool(payload.get("use_mock", True)),
+    )
+
+
 def register_phase2_handlers(runtime: AgentRuntime) -> AgentRuntime:
-    """Attach verified Phase 2 vertical-slice handlers onto an AgentRuntime instance."""
+    """Attach verified specialist handlers onto an AgentRuntime instance."""
     runtime.register_handler("lead_discovery", _handle_lead_discovery)
+    runtime.register_handler("google_maps_research", _handle_google_maps_research)
+    runtime.register_handler("apollo_research", _handle_apollo_research)
+    runtime.register_handler("company_enrichment", _handle_company_enrichment)
     runtime.register_handler("email_verification", _handle_email_verification)
     runtime.register_handler("duplicate_detection", _handle_duplicate_detection)
     runtime.register_handler("lead_qualification_scoring", _handle_lead_qualification)

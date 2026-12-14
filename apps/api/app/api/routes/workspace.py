@@ -68,11 +68,13 @@ def list_campaigns(ctx: AuthContext = Depends(get_auth_context), db: Session = D
             {
                 "id": c.id,
                 "name": c.name,
+                "instruction_text": c.instruction_text,
                 "status": c.status,
                 "operating_mode": c.operating_mode,
                 "target_lead_count": c.target_lead_count,
                 "budget_limit_usd": c.budget_limit_usd,
                 "channels": c.channels,
+                "plan_json": c.plan_json,
                 "created_at": c.created_at.isoformat(),
             }
             for c in rows

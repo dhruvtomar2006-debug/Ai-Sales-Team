@@ -1,0 +1,391 @@
+{
+  "version": "v1.0.0",
+  "cases": [
+    {
+      "command": "Find 25 SaaS startups in USA targeting founders. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "USA",
+        "required_lead_count": 25,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 50 SaaS startups in USA targeting CEOs. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "USA",
+        "required_lead_count": 50,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 100 SaaS startups in USA targeting CTOs. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "USA",
+        "required_lead_count": 100,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 150 SaaS startups in USA targeting directors. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "USA",
+        "required_lead_count": 150,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 200 SaaS startups in USA targeting founders. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "USA",
+        "required_lead_count": 200,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 25 SaaS startups in India targeting CEOs. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "India",
+        "required_lead_count": 25,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 50 SaaS startups in India targeting CTOs. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "India",
+        "required_lead_count": 50,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 100 SaaS startups in India targeting directors. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "India",
+        "required_lead_count": 100,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 150 SaaS startups in India targeting founders. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "India",
+        "required_lead_count": 150,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 200 SaaS startups in India targeting CEOs. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "India",
+        "required_lead_count": 200,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 25 SaaS startups in UK targeting CTOs. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "UK",
+        "required_lead_count": 25,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 50 SaaS startups in UK targeting directors. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "UK",
+        "required_lead_count": 50,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 100 SaaS startups in UK targeting founders. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "UK",
+        "required_lead_count": 100,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 150 SaaS startups in UK targeting CEOs. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "UK",
+        "required_lead_count": 150,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 200 SaaS startups in UK targeting CTOs. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "UK",
+        "required_lead_count": 200,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 25 SaaS startups in UAE targeting directors. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "UAE",
+        "required_lead_count": 25,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 50 SaaS startups in UAE targeting founders. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "UAE",
+        "required_lead_count": 50,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 100 SaaS startups in UAE targeting CEOs. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "UAE",
+        "required_lead_count": 100,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 150 SaaS startups in UAE targeting CTOs. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "UAE",
+        "required_lead_count": 150,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 200 SaaS startups in UAE targeting directors. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "UAE",
+        "required_lead_count": 200,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 25 SaaS startups in Dubai targeting founders. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "Dubai",
+        "required_lead_count": 25,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 50 SaaS startups in Dubai targeting CEOs. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "Dubai",
+        "required_lead_count": 50,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 100 SaaS startups in Dubai targeting CTOs. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "Dubai",
+        "required_lead_count": 100,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 150 SaaS startups in Dubai targeting directors. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "Dubai",
+        "required_lead_count": 150,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Find 200 SaaS startups in Dubai targeting founders. Prepare emails and wait for my approval.",
+      "expected_intent": "campaign_plan",
+      "expected_params": {
+        "geography": "Dubai",
+        "required_lead_count": 200,
+        "industry": "SaaS",
+        "requires_human_approval": true
+      },
+      "expected_ready": true
+    },
+    {
+      "command": "Pause all outbound calls.",
+      "expected_intent": "control_action"
+    },
+    {
+      "command": "Pause all voice calls.",
+      "expected_intent": "control_action"
+    },
+    {
+      "command": "Stop voice calling immediately.",
+      "expected_intent": "control_action"
+    },
+    {
+      "command": "Pause campaign for Q1.",
+      "expected_intent": "control_action"
+    },
+    {
+      "command": "Stop a campaign immediately.",
+      "expected_intent": "control_action"
+    },
+    {
+      "command": "Show pending approvals.",
+      "expected_intent": "query_approvals"
+    },
+    {
+      "command": "How many pending approvals do I have?",
+      "expected_intent": "query_approvals"
+    },
+    {
+      "command": "Give me today's sales report.",
+      "expected_intent": "sales_report"
+    },
+    {
+      "command": "Show today's sales performance.",
+      "expected_intent": "sales_report"
+    },
+    {
+      "command": "Generate daily report.",
+      "expected_intent": "sales_report"
+    },
+    {
+      "command": "Why positive replies are not converting into meetings?",
+      "expected_intent": "conversion_diagnosis"
+    },
+    {
+      "command": "Analyze conversion bottleneck in outreach.",
+      "expected_intent": "conversion_diagnosis"
+    },
+    {
+      "command": "Follow up with interested leads who have not booked.",
+      "expected_intent": "follow_up_action"
+    },
+    {
+      "command": "Follow-up with interested prospects that haven't booked.",
+      "expected_intent": "follow_up_action"
+    },
+    {
+      "command": "Find companies that need AI automation.",
+      "expected_intent": "campaign_plan",
+      "expected_ready": false
+    },
+    {
+      "command": "Research agencies.",
+      "expected_intent": "campaign_plan",
+      "expected_ready": false
+    },
+    {
+      "command": "Find fintech startups.",
+      "expected_intent": "campaign_plan",
+      "expected_ready": false
+    },
+    {
+      "command": "Find 50 startups.",
+      "expected_intent": "campaign_plan",
+      "expected_ready": false
+    },
+    {
+      "command": "Target founders in India.",
+      "expected_intent": "campaign_plan",
+      "expected_ready": false
+    },
+    {
+      "command": "Find SaaS in UK.",
+      "expected_intent": "campaign_plan",
+      "expected_ready": false
+    },
+    {
+      "command": "Find 40 healthcare companies in Canada targeting CEOs.",
+      "expected_intent": "campaign_plan",
+      "expected_ready": true
+    },
+    {
+      "command": "Find 75 fintech startups in Singapore targeting founders.",
+      "expected_intent": "campaign_plan",
+      "expected_ready": true
+    },
+    {
+      "command": "Find 30 real estate agencies in Dubai targeting owners.",
+      "expected_intent": "campaign_plan",
+      "expected_ready": true
+    },
+    {
+      "command": "Find 60 podcast production companies in UK targeting directors.",
+      "expected_intent": "campaign_plan",
+      "expected_ready": true
+    },
+    {
+      "command": "Find 90 e-commerce brands in London targeting CEOs.",
+      "expected_intent": "campaign_plan",
+      "expected_ready": true
+    }
+  ]
+}
