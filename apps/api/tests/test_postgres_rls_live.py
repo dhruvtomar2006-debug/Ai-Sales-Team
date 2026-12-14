@@ -4,16 +4,18 @@ Reads PostgreSQL connection settings from environment variables or local gitigno
 Never falls back to SQLite and never fabricates results when PostgreSQL is unavailable.
 """
 
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
+import threading
 import uuid
 
 from alembic import command
 from alembic.config import Config
 from dotenv import dotenv_values
 import pytest
-from sqlalchemy import create_engine, text
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import IntegrityError, ProgrammingError
 
 from app.agents.registry import sync_agent_registry_to_db
 from app.control.company_brain import ingest_knowledge_document, retrieve_company_knowledge
@@ -23,7 +25,8 @@ from app.core.config import get_settings
 from app.core.database import Base, get_session_factory, reset_db_globals, set_tenant_context
 from app.core.rate_limit import auth_rate_limiter
 from app.main import create_app
-from app.models import Company, OutboxEvent
+from app.models import Company, Deal, EmailMessage, Lead, Meeting, OutboxEvent, SalesReport
+from app.services.lead_lock import acquire_lead_lock, release_lead_lock
 from conftest import ASGISyncClient
 
 _ROOT_ENV = dotenv_values(Path(__file__).resolve().parents[3] / ".env")
@@ -236,3 +239,227 @@ def test_live_postgres_cross_tenant_rls_select_insert_update_delete_and_api_work
     # API route isolation
     assert len(client.get("/api/v1/workspace/companies", headers=h1).json()["items"]) >= 1
     assert client.get("/api/v1/workspace/companies", headers=h2).json()["items"] == []
+
+
+def test_phase2_migration_0005_upgrade_downgrade_and_rls_constraints(pg_migrated):
+    """Verify migration 0005 downgrade -> upgrade on live Postgres, RLS preservation, and tenant-scoped idempotency."""
+    api_dir = Path(__file__).resolve().parents[1]
+    cfg = Config(str(api_dir / "alembic.ini"))
+    cfg.set_main_option("script_location", str(api_dir / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", ADMIN_URL)
+
+    # Test clean downgrade to 0004 and re-upgrade to 0005 on live PostgreSQL
+    reset_db_globals()
+    command.downgrade(cfg, "0004_supabase_auth_user_id")
+    admin_eng = create_engine(ADMIN_URL)
+    cols_down = {c["name"] for c in inspect(admin_eng).get_columns("leads")}
+    assert "contact_lock_owner" not in cols_down
+    admin_eng.dispose()
+
+    command.upgrade(cfg, "head")
+    admin_eng2 = create_engine(ADMIN_URL)
+    for table, expected in (
+        ("leads", {"import_idempotency_key", "contact_lock_owner", "contact_locked_at"}),
+        ("email_messages", {"lead_id", "is_mock", "idempotency_key", "draft_version", "approved_draft_version", "content_sha256", "reply_classification"}),
+        ("meetings", {"is_mock", "calendar_slot_key"}),
+        ("deals", {"is_mock", "idempotency_key"}),
+        ("sales_reports", {"mock_metrics"}),
+    ):
+        actual = {c["name"] for c in inspect(admin_eng2).get_columns(table)}
+        assert expected.issubset(actual)
+        row = admin_eng2.connect().execute(
+            text("SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = :tbl"),
+            {"tbl": table},
+        ).fetchone()
+        assert row == (True, True), f"RLS disabled on {table}"
+    admin_eng2.dispose()
+
+    # Tenant-scoped idempotency, atomic lead-lock, and calendar slot conflict enforcement under app_user RLS
+    auth_rate_limiter.reset()
+    app = create_app()
+    client = ASGISyncClient(app)
+    sfx = uuid.uuid4().hex[:8]
+    t1 = client.post(
+        "/api/v1/auth/register",
+        json={"email": f"p2_m5_a_{sfx}@example.com", "password": "StrongPassword123!", "full_name": "P2A", "tenant_name": f"P2A {sfx}"},
+    ).json()["tenant_id"]
+    t2 = client.post(
+        "/api/v1/auth/register",
+        json={"email": f"p2_m5_b_{sfx}@example.com", "password": "StrongPassword123!", "full_name": "P2B", "tenant_name": f"P2B {sfx}"},
+    ).json()["tenant_id"]
+
+    SessionLocal = get_session_factory()
+    db = SessionLocal()
+    try:
+        now = datetime.now(timezone.utc)
+        # Tenant 1 inserts mock lead, email, active meeting, deal, and report
+        set_tenant_context(db, t1)
+        l1 = Lead(
+            tenant_id=t1,
+            source_provider="csv_import",
+            import_idempotency_key=f"csv-{sfx}-1",
+            contact_lock_owner="email_outreach",
+            contact_locked_at=now,
+        )
+        db.add(l1)
+        db.flush()
+        db.add(
+            EmailMessage(
+                tenant_id=t1,
+                lead_id=l1.id,
+                direction="outbound",
+                subject="Draft",
+                body_text="Hello",
+                status="mock_sent",
+                is_mock=True,
+                idempotency_key=f"send-{sfx}",
+                draft_version=1,
+            )
+        )
+        m1 = Meeting(
+            tenant_id=t1,
+            lead_id=l1.id,
+            title="Mock Discovery",
+            scheduled_start=now + timedelta(days=1),
+            scheduled_end=now + timedelta(days=1, minutes=30),
+            status="booked",
+            is_mock=True,
+            calendar_slot_key=f"slot-{sfx}",
+        )
+        db.add(m1)
+        db.add(Deal(tenant_id=t1, lead_id=l1.id, title="Mock Deal", is_mock=True, idempotency_key=f"deal-{sfx}"))
+        db.add(
+            SalesReport(
+                tenant_id=t1,
+                report_period="daily",
+                period_start=now - timedelta(days=1),
+                period_end=now,
+                actual_metrics={"real_emails_sent": 0},
+                mock_metrics={"mock_emails_sent": 1, "mock_meetings_booked": 1},
+            )
+        )
+        db.commit()
+
+        # Duplicate send idempotency key within Tenant 1 MUST fail
+        set_tenant_context(db, t1)
+        with pytest.raises(IntegrityError):
+            db.add(
+                EmailMessage(
+                    tenant_id=t1,
+                    lead_id=l1.id,
+                    direction="outbound",
+                    subject="Dup",
+                    body_text="Dup",
+                    is_mock=True,
+                    idempotency_key=f"send-{sfx}",
+                )
+            )
+            db.commit()
+        db.rollback()
+
+        # Double booking same active calendar slot within Tenant 1 MUST fail
+        set_tenant_context(db, t1)
+        with pytest.raises(IntegrityError):
+            db.add(
+                Meeting(
+                    tenant_id=t1,
+                    title="Double Book",
+                    scheduled_start=now + timedelta(days=1),
+                    scheduled_end=now + timedelta(days=1, minutes=30),
+                    status="booked",
+                    is_mock=True,
+                    calendar_slot_key=f"slot-{sfx}",
+                )
+            )
+            db.commit()
+        db.rollback()
+
+        # Cancelling Tenant 1 meeting frees slot for re-booking cleanly
+        set_tenant_context(db, t1)
+        db.execute(text("UPDATE meetings SET status = 'cancelled' WHERE id = :mid"), {"mid": m1.id})
+        db.add(
+            Meeting(
+                tenant_id=t1,
+                title="Rebooked",
+                scheduled_start=now + timedelta(days=1),
+                scheduled_end=now + timedelta(days=1, minutes=30),
+                status="booked",
+                is_mock=True,
+                calendar_slot_key=f"slot-{sfx}",
+            )
+        )
+        db.commit()
+
+        # Tenant 2 CAN use the exact same idempotency_key & calendar_slot_key under its own tenant_id,
+        # and CANNOT see Tenant 1's rows or mock_metrics
+        set_tenant_context(db, t2)
+        assert db.query(EmailMessage).filter(EmailMessage.idempotency_key == f"send-{sfx}").count() == 0
+        assert db.query(SalesReport).filter(SalesReport.tenant_id == t1).count() == 0
+        db.add(
+            Meeting(
+                tenant_id=t2,
+                title="T2 Same Slot",
+                scheduled_start=now + timedelta(days=1),
+                scheduled_end=now + timedelta(days=1, minutes=30),
+                status="booked",
+                is_mock=True,
+                calendar_slot_key=f"slot-{sfx}",
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
+def test_postgres_concurrent_lead_lock_atomicity(pg_migrated):
+    """Prove two concurrent PostgreSQL sessions cannot both acquire the atomic lead lock."""
+    auth_rate_limiter.reset()
+    app = create_app()
+    client = ASGISyncClient(app)
+    sfx = uuid.uuid4().hex[:8]
+    t1 = client.post(
+        "/api/v1/auth/register",
+        json={"email": f"pg_lock_{sfx}@example.com", "password": "StrongPassword123!", "full_name": "PGL", "tenant_name": f"PGL {sfx}"},
+    ).json()["tenant_id"]
+
+    SessionLocal = get_session_factory()
+    db = SessionLocal()
+    try:
+        set_tenant_context(db, t1)
+        lead = Lead(tenant_id=t1, source_provider="csv_import")
+        db.add(lead)
+        db.commit()
+        lead_id = lead.id
+    finally:
+        db.close()
+
+    outcomes = []
+    barrier = threading.Barrier(2)
+
+    def _compete(worker_name: str) -> None:
+        wdb = SessionLocal()
+        try:
+            set_tenant_context(wdb, t1)
+            barrier.wait(timeout=5)
+            outcomes.append((worker_name, acquire_lead_lock(wdb, t1, lead_id, worker_name)))
+        finally:
+            wdb.close()
+
+    th1 = threading.Thread(target=_compete, args=("pg-w1",))
+    th2 = threading.Thread(target=_compete, args=("pg-w2",))
+    th1.start()
+    th2.start()
+    th1.join(timeout=10)
+    th2.join(timeout=10)
+
+    winners = [w for w, ok in outcomes if ok]
+    losers = [w for w, ok in outcomes if not ok]
+    assert len(winners) == 1
+    assert len(losers) == 1
+
+    db2 = SessionLocal()
+    try:
+        set_tenant_context(db2, t1)
+        assert release_lead_lock(db2, t1, lead_id, winners[0]) is True
+    finally:
+        db2.close()

@@ -1,0 +1,175 @@
+"""Phase 2 mock-safe specialist agent handlers wired into AgentRuntime."""
+
+from typing import Any, Dict
+
+from sqlalchemy.orm import Session
+
+from app.control.company_brain import retrieve_company_knowledge
+from app.models import Company, Lead, LeadEvent
+from app.runtime.agent_runtime import AgentContract, AgentRuntime
+from app.services.csv_importer import import_leads_from_csv, mock_verify_email_status
+from app.services.draft_service import generate_personalized_email_draft
+from app.services.lead_qualification import score_and_qualify_lead
+from app.services.mock_execution import (
+    book_mock_meeting,
+    execute_mock_email_send,
+    generate_daily_sales_report,
+    process_simulated_reply,
+)
+from app.services.normalization import normalize_domain, normalize_email
+
+
+def _handle_lead_discovery(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    csv_text = payload.get("csv_text")
+    if not csv_text:
+        return {"status": "no_csv_provided", "created_leads": 0, "is_mock": False}
+    summary = import_leads_from_csv(
+        db=db,
+        tenant_id=tenant_id,
+        file_name=str(payload.get("file_name") or "leads.csv"),
+        raw_bytes=str(csv_text).encode("utf-8"),
+        campaign_id=payload.get("campaign_id"),
+    )
+    return {
+        "file_name": summary.file_name,
+        "total_rows": summary.total_rows,
+        "created_leads": summary.created_leads,
+        "deduplicated_rows": summary.deduplicated_rows,
+        "lead_ids": summary.lead_ids,
+    }
+
+
+def _handle_email_verification(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    status, method = mock_verify_email_status(payload.get("email"))
+    return {"verification_status": status, "verification_method": method or "unknown", "is_mock": True}
+
+
+def _handle_lead_qualification(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    res = score_and_qualify_lead(
+        db=db,
+        tenant_id=tenant_id,
+        lead_id=str(payload["lead_id"]),
+        min_score=float(payload.get("min_score", 50.0)),
+    )
+    return {"score": res.score, "qualified": res.qualified, "status": res.status, "breakdown": res.breakdown}
+
+
+def _handle_draft_copywriting(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    res = generate_personalized_email_draft(
+        db=db,
+        tenant_id=tenant_id,
+        lead_id=str(payload["lead_id"]),
+        campaign_id=payload.get("campaign_id"),
+    )
+    return {
+        "email_id": res.email_id,
+        "thread_id": res.thread_id,
+        "approval_request_id": res.approval_request_id,
+        "draft_version": res.draft_version,
+        "brain_citations": res.brain_citations,
+        "brain_gaps": res.brain_gaps,
+        "is_mock": res.is_mock,
+    }
+
+
+def _handle_email_outreach(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    return execute_mock_email_send(
+        db=db,
+        tenant_id=tenant_id,
+        email_id=str(payload["email_message_id"]),
+        idempotency_key=payload.get("idempotency_key"),
+    )
+
+
+def _handle_reply_classification(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    return process_simulated_reply(
+        db=db,
+        tenant_id=tenant_id,
+        thread_id=str(payload["thread_id"]),
+        reply_text=str(payload["raw_reply"]),
+    )
+
+
+def _handle_appointment_booking(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    slot = payload["preferred_slot"]
+    return book_mock_meeting(
+        db=db,
+        tenant_id=tenant_id,
+        lead_id=str(payload["lead_id"]),
+        title=str(payload.get("title") or "[MOCK] Discovery Call"),
+        start_iso=str(slot["start_iso"]),
+        end_iso=str(slot["end_iso"]),
+    )
+
+
+def _handle_activity_logging(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    evt = LeadEvent(
+        tenant_id=tenant_id,
+        lead_id=str(payload["lead_id"]),
+        event_type=str(payload["event_type"]),
+        actor_type="agent",
+        actor_id="activity_logging",
+        summary=str(payload["summary"]),
+        metadata_json=dict(payload.get("metadata") or {}),
+    )
+    db.add(evt)
+    db.commit()
+    db.refresh(evt)
+    return {"event_id": evt.id}
+
+
+def _handle_duplicate_detection(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    candidates = payload.get("candidate_records") or []
+    seen = set()
+    canonical = []
+    merged_ids = []
+    for rec in candidates:
+        dom = normalize_domain(raw_domain=rec.get("domain"), website=rec.get("website"))
+        em = normalize_email(rec.get("email"))
+        key = (dom or str(rec.get("company_name", "")).strip().lower(), em or "")
+        if key in seen:
+            merged_ids.append(str(rec.get("id") or key))
+        else:
+            seen.add(key)
+            canonical.append({**rec, "domain": dom, "email": em})
+    return {"canonical_records": canonical, "merged_ids": merged_ids}
+
+
+def _handle_personalization(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    lead_id = str(payload["lead_id"])
+    lead = db.query(Lead).filter(Lead.id == lead_id, Lead.tenant_id == tenant_id).first()
+    if lead is None:
+        raise LookupError(f"Lead '{lead_id}' not found.")
+    company = db.query(Company).filter(Company.id == lead.company_id, Company.tenant_id == tenant_id).first() if lead.company_id else None
+    hits = retrieve_company_knowledge(db, tenant_id, query=(company.description or company.industry or "company") if company else "company", limit=2)
+    return {
+        "personalization_brief": f"Grounded brief for {company.name if company else lead_id}",
+        "citations": [str(h["source_reference"]) for h in hits],
+    }
+
+
+def _handle_sales_reporting(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    report = generate_daily_sales_report(db=db, tenant_id=tenant_id)
+    return {
+        "report_id": report.id,
+        "actual_metrics": report.actual_metrics,
+        "mock_metrics": report.mock_metrics,
+        "estimated_metrics": report.estimated_metrics,
+        "unavailable_metrics": report.unavailable_metrics,
+    }
+
+
+def register_phase2_handlers(runtime: AgentRuntime) -> AgentRuntime:
+    """Attach verified Phase 2 vertical-slice handlers onto an AgentRuntime instance."""
+    runtime.register_handler("lead_discovery", _handle_lead_discovery)
+    runtime.register_handler("email_verification", _handle_email_verification)
+    runtime.register_handler("duplicate_detection", _handle_duplicate_detection)
+    runtime.register_handler("lead_qualification_scoring", _handle_lead_qualification)
+    runtime.register_handler("personalization", _handle_personalization)
+    runtime.register_handler("sales_copywriting", _handle_draft_copywriting)
+    runtime.register_handler("email_outreach", _handle_email_outreach)
+    runtime.register_handler("reply_classification", _handle_reply_classification)
+    runtime.register_handler("appointment_booking", _handle_appointment_booking)
+    runtime.register_handler("activity_logging", _handle_activity_logging)
+    runtime.register_handler("sales_reporting", _handle_sales_reporting)
+    return runtime

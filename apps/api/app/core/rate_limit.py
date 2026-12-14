@@ -39,6 +39,7 @@ class SlidingWindowRateLimiter:
 
 
 auth_rate_limiter = SlidingWindowRateLimiter(max_requests=20, window_seconds=60)
+workflow_rate_limiter = SlidingWindowRateLimiter(max_requests=60, window_seconds=60)
 
 
 def rate_limit_auth(request: Request) -> None:
@@ -46,3 +47,10 @@ def rate_limit_auth(request: Request) -> None:
     client_host = request.client.host if request.client else "unknown"
     key = f"auth:{client_host}:{request.url.path}"
     auth_rate_limiter.check(key)
+
+
+def rate_limit_workflow(request: Request) -> None:
+    """FastAPI dependency enforcing rate limits on Phase 2 workflow mutation endpoints."""
+    client_host = request.client.host if request.client else "unknown"
+    key = f"workflow:{client_host}:{request.url.path}"
+    workflow_rate_limiter.check(key)

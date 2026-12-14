@@ -2,7 +2,7 @@ export interface NavModuleItem {
   number: number;
   label: string;
   href: string;
-  group: "phase1" | "future";
+  group: "phase1" | "phase2" | "future";
   phaseLabel: string;
 }
 
@@ -20,19 +20,21 @@ export const ALL_25_MODULES: NavModuleItem[] = [
   { number: 24, label: "Audit Logs", href: "/audit-logs", group: "phase1", phaseLabel: "Phase 1" },
   { number: 25, label: "Settings", href: "/settings", group: "phase1", phaseLabel: "Phase 1" },
 
-  // Future-Phase Modules (Honest Empty States in Phase 1)
+  // Phase 2 Mock Vertical Slice Workflows
+  { number: 7, label: "Lead Database", href: "/leads", group: "phase2", phaseLabel: "Phase 2" },
+  { number: 11, label: "Email Campaigns", href: "/emails", group: "phase2", phaseLabel: "Phase 2 MOCK" },
+  { number: 10, label: "Outreach Inbox", href: "/inbox", group: "phase2", phaseLabel: "Phase 2 MOCK" },
+  { number: 14, label: "Meetings Calendar", href: "/meetings", group: "phase2", phaseLabel: "Phase 2 MOCK" },
+  { number: 15, label: "CRM & Deal Pipeline", href: "/deals", group: "phase2", phaseLabel: "Phase 2 MOCK" },
+  { number: 19, label: "Analytics & Reports", href: "/analytics", group: "phase2", phaseLabel: "Phase 2 MOCK" },
+
+  // Future-Phase Modules (Honest Empty States)
   { number: 3, label: "Daily Sales Planner", href: "/daily-planner", group: "future", phaseLabel: "Phase 4 / 8" },
   { number: 6, label: "Campaign Management", href: "/campaigns", group: "future", phaseLabel: "Phase 4" },
-  { number: 7, label: "Lead Database", href: "/leads", group: "future", phaseLabel: "Phase 3" },
   { number: 8, label: "Company Database", href: "/companies", group: "future", phaseLabel: "Phase 3" },
   { number: 9, label: "Contact Database", href: "/contacts", group: "future", phaseLabel: "Phase 3" },
-  { number: 10, label: "Outreach Inbox", href: "/inbox", group: "future", phaseLabel: "Phase 5" },
-  { number: 11, label: "Email Campaigns", href: "/emails", group: "future", phaseLabel: "Phase 5" },
   { number: 12, label: "WhatsApp & SMS", href: "/messaging", group: "future", phaseLabel: "Phase 10+" },
   { number: 13, label: "Calls & Recordings", href: "/calls", group: "future", phaseLabel: "Phase 6" },
-  { number: 14, label: "Meetings Calendar", href: "/meetings", group: "future", phaseLabel: "Phase 6" },
-  { number: 15, label: "CRM & Deal Pipeline", href: "/deals", group: "future", phaseLabel: "Phase 7" },
   { number: 16, label: "Tasks & Activities", href: "/tasks", group: "future", phaseLabel: "Phase 7" },
-  { number: 19, label: "Analytics & Reports", href: "/analytics", group: "future", phaseLabel: "Phase 9" },
   { number: 20, label: "Revenue Intelligence", href: "/revenue", group: "future", phaseLabel: "Phase 9" },
 ];

@@ -51,6 +51,8 @@ class ApprovalDecisionRequest(BaseModel):
     decision: str
     note: Optional[str] = None
     edited_payload: Optional[Dict[str, Any]] = None
+    execute_mock: bool = False
+    idempotency_key: Optional[str] = Field(default=None, max_length=120)
 
 
 class SuppressionCreateRequest(BaseModel):

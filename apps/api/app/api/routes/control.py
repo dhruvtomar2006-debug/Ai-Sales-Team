@@ -10,6 +10,8 @@ from app.control.budget_governor import check_budget_allowance
 from app.control.compliance_guard import evaluate_can_send, get_effective_country_rules
 from app.control.monitoring import write_audit_log
 from app.control.outbox_worker import poll_outbox_once
+from app.services.lead_lock import LeadLockConflictError
+from app.services.mock_execution import execute_mock_email_send
 from app.core.dependencies import (
     AuthContext,
     get_auth_context,
@@ -346,7 +348,33 @@ def decide_approval(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return {"id": req.id, "status": req.status, "decision_note": req.decision_note}
+
+    mock_execution = None
+    if (
+        payload.execute_mock
+        and req.resource_type == "email_message"
+        and req.status in {"approved", "edited_and_approved"}
+    ):
+        try:
+            mock_execution = execute_mock_email_send(
+                db=db,
+                tenant_id=ctx.tenant_id,
+                email_id=req.resource_id,
+                idempotency_key=payload.idempotency_key,
+            )
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except LeadLockConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    resp = {"id": req.id, "status": req.status, "decision_note": req.decision_note}
+    if mock_execution is not None:
+        resp["mock_execution"] = mock_execution
+    return resp
 
 
 @router.get("/suppression")

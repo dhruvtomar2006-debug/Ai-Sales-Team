@@ -9,6 +9,7 @@ from app.api.routes import (
     control,
     director,
     health,
+    phase2_slice,
     providers,
     workspace,
 )
@@ -22,3 +23,4 @@ api_router.include_router(director.router)
 api_router.include_router(control.router)
 api_router.include_router(providers.router)
 api_router.include_router(workspace.router)
+api_router.include_router(phase2_slice.router)

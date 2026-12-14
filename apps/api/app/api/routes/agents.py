@@ -5,6 +5,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.agents.handlers import register_phase2_handlers
 from app.agents.registry import AGENT_BY_ID, ALL_50_AGENTS, DEPARTMENT_MANAGERS, DEPARTMENTS
 from app.core.dependencies import AuthContext, get_auth_context, get_tenant_db, require_operator
 from app.models import AgentRun
@@ -12,7 +13,7 @@ from app.runtime.agent_runtime import AgentRuntime
 from app.schemas.control import AgentExecuteRequest
 
 router = APIRouter(tags=["agents"])
-_runtime = AgentRuntime()
+_runtime = register_phase2_handlers(AgentRuntime())
 
 
 @router.get("/departments")

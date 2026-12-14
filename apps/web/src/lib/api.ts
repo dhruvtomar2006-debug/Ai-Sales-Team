@@ -71,6 +71,16 @@ export async function apiFetch<T>(
       const errData = await response.json();
       if (typeof errData?.detail === "string") {
         detail = errData.detail;
+      } else if (Array.isArray(errData?.detail)) {
+        const parts = errData.detail
+          .map((item: { msg?: string; loc?: unknown[] }) => {
+            const loc = Array.isArray(item?.loc) ? item.loc.slice(1).join(".") : "";
+            return loc && item?.msg ? `${loc}: ${item.msg}` : item?.msg;
+          })
+          .filter(Boolean);
+        if (parts.length > 0) {
+          detail = parts.join("; ");
+        }
       }
     } catch {
       // keep HTTP status fallback
@@ -82,4 +92,20 @@ export async function apiFetch<T>(
     return undefined as T;
   }
   return (await response.json()) as T;
+}
+
+export function formatApiError(err: unknown, fallback = "Request failed."): string {
+  if (err instanceof ApiError) {
+    if (err.status === 401) {
+      return "Session expired or unauthenticated. Please sign in again.";
+    }
+    if (err.status === 429) {
+      return `Rate limit reached (429): ${err.message}`;
+    }
+    return `${err.message} (HTTP ${err.status})`;
+  }
+  if (err instanceof Error) {
+    return err.message;
+  }
+  return fallback;
 }

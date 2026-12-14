@@ -104,6 +104,7 @@ export function AppShell({
   }
 
   const phase1Items = ALL_25_MODULES.filter((m) => m.group === "phase1");
+  const phase2Items = ALL_25_MODULES.filter((m) => m.group === "phase2");
   const futureItems = ALL_25_MODULES.filter((m) => m.group === "future");
 
   const renderNav = (onNavigate?: () => void) => (
@@ -140,6 +141,42 @@ export function AppShell({
                       <Icon className="h-4 w-4 shrink-0" />
                       <span className="truncate">{item.label}</span>
                     </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        <div>
+          <p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Sales Workflow (Phase 2)
+          </p>
+          <ul className="space-y-0.5">
+            {phase2Items.map((item) => {
+              const Icon = ICON_MAP[item.number] || LayoutDashboard;
+              const active = pathname === item.href;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    className={cn(
+                      "flex items-center justify-between rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
+                      active
+                        ? "bg-blue-50 text-blue-800"
+                        : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                    )}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.phaseLabel.includes("MOCK") && (
+                      <span className="ml-2 shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
+                        MOCK
+                      </span>
+                    )}
                   </Link>
                 </li>
               );

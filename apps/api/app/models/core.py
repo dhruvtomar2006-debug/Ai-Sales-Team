@@ -15,6 +15,8 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false as sa_false,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -258,6 +260,16 @@ class AgentTask(Base, TimestampMixin, TenantScopedMixin):
 # 14. companies (defined before leads/contacts FK references)
 class Company(Base, TimestampMixin, TenantScopedMixin):
     __tablename__ = "companies"
+    __table_args__ = (
+        Index(
+            "uq_companies_tenant_domain_not_null",
+            "tenant_id",
+            "domain",
+            unique=True,
+            postgresql_where=text("domain IS NOT NULL"),
+            sqlite_where=text("domain IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
@@ -283,6 +295,16 @@ class Company(Base, TimestampMixin, TenantScopedMixin):
 # 15. contacts
 class Contact(Base, TimestampMixin, TenantScopedMixin):
     __tablename__ = "contacts"
+    __table_args__ = (
+        Index(
+            "uq_contacts_tenant_email_not_null",
+            "tenant_id",
+            "email",
+            unique=True,
+            postgresql_where=text("email IS NOT NULL"),
+            sqlite_where=text("email IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     company_id: Mapped[Optional[str]] = mapped_column(
@@ -312,6 +334,16 @@ class Contact(Base, TimestampMixin, TenantScopedMixin):
 # 13. leads
 class Lead(Base, TimestampMixin, TenantScopedMixin):
     __tablename__ = "leads"
+    __table_args__ = (
+        Index(
+            "uq_leads_tenant_import_key_not_null",
+            "tenant_id",
+            "import_idempotency_key",
+            unique=True,
+            postgresql_where=text("import_idempotency_key IS NOT NULL"),
+            sqlite_where=text("import_idempotency_key IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     campaign_id: Mapped[Optional[str]] = mapped_column(
@@ -333,6 +365,9 @@ class Lead(Base, TimestampMixin, TenantScopedMixin):
     confidence: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     evidence_json: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     data_quality_status: Mapped[str] = mapped_column(String(40), default="unverified", nullable=False)
+    import_idempotency_key: Mapped[Optional[str]] = mapped_column(String(180))
+    contact_lock_owner: Mapped[Optional[str]] = mapped_column(String(80))
+    contact_locked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
 # 16. lead_contacts
@@ -398,8 +433,21 @@ class EmailSequence(Base, TimestampMixin, TenantScopedMixin):
 # 20. email_messages
 class EmailMessage(Base, TimestampMixin, TenantScopedMixin):
     __tablename__ = "email_messages"
+    __table_args__ = (
+        Index(
+            "uq_email_messages_tenant_idemp_not_null",
+            "tenant_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    lead_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("leads.id", ondelete="SET NULL"), index=True
+    )
     thread_id: Mapped[Optional[str]] = mapped_column(
         String(36), ForeignKey("conversation_threads.id", ondelete="SET NULL"), index=True
     )
@@ -413,6 +461,12 @@ class EmailMessage(Base, TimestampMixin, TenantScopedMixin):
     subject: Mapped[str] = mapped_column(String(500), nullable=False)
     body_text: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(40), default="draft", nullable=False, index=True)
+    is_mock: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false(), nullable=False)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(180))
+    draft_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
+    approved_draft_version: Mapped[Optional[int]] = mapped_column(Integer)
+    content_sha256: Mapped[Optional[str]] = mapped_column(String(64))
+    reply_classification: Mapped[Optional[str]] = mapped_column(String(50))
     provider_name: Mapped[Optional[str]] = mapped_column(String(80))
     provider_message_id: Mapped[Optional[str]] = mapped_column(String(200), index=True)
     sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
@@ -462,6 +516,16 @@ class ChannelMessage(Base, TimestampMixin, TenantScopedMixin):
 # 23. meetings
 class Meeting(Base, TimestampMixin, TenantScopedMixin):
     __tablename__ = "meetings"
+    __table_args__ = (
+        Index(
+            "uq_meetings_tenant_slot_active",
+            "tenant_id",
+            "calendar_slot_key",
+            unique=True,
+            postgresql_where=text("calendar_slot_key IS NOT NULL AND status <> 'cancelled'"),
+            sqlite_where=text("calendar_slot_key IS NOT NULL AND status <> 'cancelled'"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     lead_id: Mapped[Optional[str]] = mapped_column(
@@ -474,6 +538,8 @@ class Meeting(Base, TimestampMixin, TenantScopedMixin):
     scheduled_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     scheduled_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     status: Mapped[str] = mapped_column(String(40), default="pending_confirmation", nullable=False)
+    is_mock: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false(), nullable=False)
+    calendar_slot_key: Mapped[Optional[str]] = mapped_column(String(120))
     provider_name: Mapped[Optional[str]] = mapped_column(String(80))
     provider_event_id: Mapped[Optional[str]] = mapped_column(String(200))
     notes: Mapped[Optional[str]] = mapped_column(Text)
@@ -482,6 +548,16 @@ class Meeting(Base, TimestampMixin, TenantScopedMixin):
 # 24. deals
 class Deal(Base, TimestampMixin, TenantScopedMixin):
     __tablename__ = "deals"
+    __table_args__ = (
+        Index(
+            "uq_deals_tenant_idemp_not_null",
+            "tenant_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     lead_id: Mapped[Optional[str]] = mapped_column(
@@ -496,6 +572,8 @@ class Deal(Base, TimestampMixin, TenantScopedMixin):
     expected_close_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     outcome: Mapped[Optional[str]] = mapped_column(String(20))  # won | lost | open
     outcome_reason: Mapped[Optional[str]] = mapped_column(Text)
+    is_mock: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false(), nullable=False)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(180))
 
 
 # 25. tasks
@@ -671,6 +749,7 @@ class SalesReport(Base, TimestampMixin, TenantScopedMixin):
     period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     actual_metrics: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    mock_metrics: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     estimated_metrics: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     unavailable_metrics: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
 

@@ -129,8 +129,11 @@ def list_leads(ctx: AuthContext = Depends(get_auth_context), db: Session = Depen
         "items": [
             {
                 "id": r.id,
+                "campaign_id": r.campaign_id,
+                "company_id": r.company_id,
                 "status": r.status,
                 "qualification_score": r.qualification_score,
+                "score_breakdown": r.score_breakdown,
                 "source_provider": r.source_provider,
                 "source_url": r.source_url,
                 "data_quality_status": r.data_quality_status,
@@ -196,8 +199,24 @@ def list_inbox(ctx: AuthContext = Depends(get_auth_context), db: Session = Depen
 
 @router.get("/emails")
 def list_emails(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_tenant_db)):
-    rows = db.query(EmailMessage).filter(EmailMessage.tenant_id == ctx.tenant_id).all()
-    return {"items": [{"id": r.id, "subject": r.subject, "status": r.status, "direction": r.direction} for r in rows]}
+    rows = db.query(EmailMessage).filter(EmailMessage.tenant_id == ctx.tenant_id).order_by(EmailMessage.created_at.desc()).all()
+    return {
+        "items": [
+            {
+                "id": r.id,
+                "lead_id": r.lead_id,
+                "thread_id": r.thread_id,
+                "subject": r.subject,
+                "status": r.status,
+                "direction": r.direction,
+                "is_mock": r.is_mock,
+                "draft_version": r.draft_version,
+                "approved_draft_version": r.approved_draft_version,
+                "reply_classification": r.reply_classification,
+            }
+            for r in rows
+        ]
+    }
 
 
 @router.get("/messages")
@@ -219,14 +238,17 @@ def list_calls(ctx: AuthContext = Depends(get_auth_context), db: Session = Depen
 
 @router.get("/meetings")
 def list_meetings(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_tenant_db)):
-    rows = db.query(Meeting).filter(Meeting.tenant_id == ctx.tenant_id).all()
+    rows = db.query(Meeting).filter(Meeting.tenant_id == ctx.tenant_id).order_by(Meeting.scheduled_start.desc()).all()
     return {
         "items": [
             {
                 "id": r.id,
+                "lead_id": r.lead_id,
                 "title": r.title,
                 "status": r.status,
+                "is_mock": r.is_mock,
                 "scheduled_start": r.scheduled_start.isoformat(),
+                "scheduled_end": r.scheduled_end.isoformat(),
             }
             for r in rows
         ]
@@ -235,8 +257,21 @@ def list_meetings(ctx: AuthContext = Depends(get_auth_context), db: Session = De
 
 @router.get("/deals")
 def list_deals(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_tenant_db)):
-    rows = db.query(Deal).filter(Deal.tenant_id == ctx.tenant_id).all()
-    return {"items": [{"id": r.id, "title": r.title, "stage": r.stage, "value_usd": r.value_usd, "outcome": r.outcome} for r in rows]}
+    rows = db.query(Deal).filter(Deal.tenant_id == ctx.tenant_id).order_by(Deal.created_at.desc()).all()
+    return {
+        "items": [
+            {
+                "id": r.id,
+                "lead_id": r.lead_id,
+                "title": r.title,
+                "stage": r.stage,
+                "value_usd": r.value_usd,
+                "outcome": r.outcome,
+                "is_mock": r.is_mock,
+            }
+            for r in rows
+        ]
+    }
 
 
 @router.get("/tasks")
@@ -247,15 +282,19 @@ def list_tasks(ctx: AuthContext = Depends(get_auth_context), db: Session = Depen
 
 @router.get("/reports")
 def list_reports(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_tenant_db)):
-    rows = db.query(SalesReport).filter(SalesReport.tenant_id == ctx.tenant_id).all()
+    rows = db.query(SalesReport).filter(SalesReport.tenant_id == ctx.tenant_id).order_by(SalesReport.created_at.desc()).all()
     return {
         "items": [
             {
                 "id": r.id,
                 "report_period": r.report_period,
+                "period_start": r.period_start.isoformat(),
+                "period_end": r.period_end.isoformat(),
                 "actual_metrics": r.actual_metrics,
+                "mock_metrics": r.mock_metrics,
                 "estimated_metrics": r.estimated_metrics,
                 "unavailable_metrics": r.unavailable_metrics,
+                "created_at": r.created_at.isoformat(),
             }
             for r in rows
         ]

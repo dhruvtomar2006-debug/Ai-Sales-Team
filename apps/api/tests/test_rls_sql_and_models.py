@@ -60,6 +60,18 @@ def test_alembic_upgrade_and_downgrade_sqlite(tmp_path):
             assert col in agent_cols
         user_cols = {c["name"] for c in inspect(eng).get_columns("users")}
         assert "auth_user_id" in user_cols
+        lead_cols = {c["name"] for c in inspect(eng).get_columns("leads")}
+        for col in ("import_idempotency_key", "contact_lock_owner", "contact_locked_at"):
+            assert col in lead_cols
+        email_cols = {c["name"] for c in inspect(eng).get_columns("email_messages")}
+        for col in ("lead_id", "is_mock", "idempotency_key", "draft_version", "approved_draft_version", "content_sha256", "reply_classification"):
+            assert col in email_cols
+        meeting_cols = {c["name"] for c in inspect(eng).get_columns("meetings")}
+        assert {"is_mock", "calendar_slot_key"}.issubset(meeting_cols)
+        deal_cols = {c["name"] for c in inspect(eng).get_columns("deals")}
+        assert {"is_mock", "idempotency_key"}.issubset(deal_cols)
+        report_cols = {c["name"] for c in inspect(eng).get_columns("sales_reports")}
+        assert "mock_metrics" in report_cols
         eng.dispose()
 
         command.downgrade(cfg, "base")
