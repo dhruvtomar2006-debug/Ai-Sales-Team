@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = "dev-insecure-secret-change-before-production-32chars"
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
+    AUTH_REFRESH_TOKEN_EXPIRE_DAYS: int = 30
+    AUTH_COOKIE_DOMAIN: str = ""
     CREDENTIALS_ENCRYPTION_KEY: str = "dev-insecure-credentials-key-change-in-prod"
     SUPABASE_URL: str = ""
     SUPABASE_ANON_KEY: str = ""

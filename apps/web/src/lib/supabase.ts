@@ -1,4 +1,5 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 const AUTH_PROVIDER = (process.env.NEXT_PUBLIC_AUTH_PROVIDER || "local_jwt").trim().toLowerCase();
 const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
@@ -15,21 +16,17 @@ export function isSupabaseClientConfigured(): boolean {
 }
 
 /**
- * Browser Supabase client using public anon key only (never service-role keys).
- * persistSession is disabled so JWTs are never stored in browser localStorage;
- * FastAPI binds validated tokens to an HttpOnly cookie session instead.
+ * Browser Supabase SSR client using public anon key only (never service-role keys).
+ * @supabase/ssr persists session chunks in cookies rather than localStorage so
+ * Next.js middleware and server rendering can validate/refresh sessions securely.
  */
 export function getSupabaseBrowserClient(): SupabaseClient | null {
   if (!isSupabaseClientConfigured()) {
     return null;
   }
   if (!_client) {
-    _client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-      },
+    _client = createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      isSingleton: true,
     });
   }
   return _client;

@@ -31,6 +31,7 @@ def _mint_supabase_jwt(sub: str, email: str, secret: str = TEST_SB_JWT_SECRET, s
             "aud": "authenticated",
             "iss": f"{sb_url}/auth/v1",
             "role": "authenticated",
+            "jti": str(uuid.uuid4()),
             "iat": int(now.timestamp()),
             "exp": int((now + timedelta(minutes=30)).timestamp()),
         },
@@ -180,8 +181,9 @@ def test_supabase_mode_rejects_local_jwt_and_isolates_tenants(supabase_env_clien
     assert claims["_auth_mode"] == "supabase"
 
 
-def test_supabase_gotrue_register_login_and_member_provisioning(supabase_env_client, monkeypatch):
+def test_supabase_gotrue_register_login_refresh_and_revocation(supabase_env_client, monkeypatch):
     created_users = {}
+    active_refresh_tokens = {}
 
     class _MockResponse:
         def __init__(self, status_code: int, body: dict):
@@ -214,8 +216,27 @@ def test_supabase_gotrue_register_login_and_member_provisioning(supabase_env_cli
                 if not rec or rec["password"] != json["password"]:
                     return _MockResponse(400, {"error": "invalid_grant"})
                 tok = _mint_supabase_jwt(rec["id"], rec["email"])
-                return _MockResponse(200, {"access_token": tok, "user": {"id": rec["id"], "email": rec["email"]}})
+                rtok = f"sb_refresh_{uuid.uuid4().hex}"
+                active_refresh_tokens[rtok] = rec
+                return _MockResponse(
+                    200,
+                    {"access_token": tok, "refresh_token": rtok, "user": {"id": rec["id"], "email": rec["email"]}},
+                )
+            if url.endswith("/auth/v1/token") and params == {"grant_type": "refresh_token"}:
+                assert headers["apikey"] == "test-anon-key"
+                rtok = json.get("refresh_token")
+                rec = active_refresh_tokens.pop(rtok, None)
+                if not rec:
+                    return _MockResponse(400, {"error": "invalid_grant"})
+                new_tok = _mint_supabase_jwt(rec["id"], rec["email"])
+                new_rtok = f"sb_refresh_{uuid.uuid4().hex}"
+                active_refresh_tokens[new_rtok] = rec
+                return _MockResponse(
+                    200,
+                    {"access_token": new_tok, "refresh_token": new_rtok, "user": {"id": rec["id"], "email": rec["email"]}},
+                )
             if url.endswith("/auth/v1/logout"):
+                active_refresh_tokens.clear()
                 return _MockResponse(204, {})
             raise AssertionError(f"Unexpected GoTrue URL: {url}")
 
@@ -247,7 +268,7 @@ def test_supabase_gotrue_register_login_and_member_provisioning(supabase_env_cli
     )
     assert member.status_code == 201, member.text
 
-    # Member logs in through GoTrue password grant
+    # Member logs in through GoTrue password grant -> receives HttpOnly access & refresh cookies
     sdr_login = supabase_env_client.post(
         "/api/v1/auth/login",
         json={"email": "sb_sdr@example.com", "password": "StrongPassword123!"},
@@ -255,10 +276,50 @@ def test_supabase_gotrue_register_login_and_member_provisioning(supabase_env_cli
     assert sdr_login.status_code == 200
     assert sdr_login.json()["role"] == "human_sdr"
     assert sdr_login.json()["auth_provider"] == "supabase"
+    old_access = sdr_login.cookies.get("ai_sales_access_token")
+    old_refresh = sdr_login.cookies.get("ai_sales_refresh_token")
+    assert old_access and old_refresh
 
-    # Logout clears cookie and calls GoTrue signOut
+    # CSRF header enforced on /refresh
+    assert (
+        supabase_env_client.post(
+            "/api/v1/auth/refresh",
+            cookies={"ai_sales_access_token": old_access, "ai_sales_refresh_token": old_refresh},
+        ).status_code
+        == 403
+    )
+
+    # Valid /refresh rotates both cookies and invalidates old refresh & access tokens
+    ref = supabase_env_client.post(
+        "/api/v1/auth/refresh",
+        headers={"X-Requested-With": "XMLHttpRequest"},
+        cookies={"ai_sales_access_token": old_access, "ai_sales_refresh_token": old_refresh},
+    )
+    assert ref.status_code == 200, ref.text
+    assert ref.json()["refreshed"] is True
+    new_access = ref.cookies.get("ai_sales_access_token")
+    new_refresh = ref.cookies.get("ai_sales_refresh_token")
+    assert new_access and new_refresh and new_refresh != old_refresh
+
+    # Reusing rotated old refresh token fails closed with 401
+    reused_refresh = supabase_env_client.post(
+        "/api/v1/auth/refresh",
+        headers={"X-Requested-With": "XMLHttpRequest"},
+        cookies={"ai_sales_access_token": old_access, "ai_sales_refresh_token": old_refresh},
+    )
+    assert reused_refresh.status_code == 401
+
+    # Reusing rotated/revoked old access token returns 401
+    assert supabase_env_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {old_access}"}).status_code == 401
+
+    # Rotated access cookie works cleanly
+    assert supabase_env_client.get("/api/v1/auth/me", cookies={"ai_sales_access_token": new_access}).status_code == 200
+
+    # Logout clears session, calls GoTrue signOut, and revokes Bearer reuse immediately
     out = supabase_env_client.post(
         "/api/v1/auth/logout",
-        headers={"Authorization": f"Bearer {sdr_login.json()['access_token']}"},
+        headers={"Authorization": f"Bearer {new_access}"},
+        cookies={"ai_sales_access_token": new_access, "ai_sales_refresh_token": new_refresh},
     )
     assert out.status_code == 200
+    assert supabase_env_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {new_access}"}).status_code == 401

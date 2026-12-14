@@ -23,8 +23,13 @@ function AuthPageContent() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (typeof window !== "undefined" && !window.location.pathname.startsWith("/auth")) {
+      const targetNext = `${window.location.pathname}${window.location.search}`;
+      router.replace(`/auth?next=${encodeURIComponent(targetNext)}`);
+      return;
+    }
     if (!loading && user) {
-      router.replace(nextPath.startsWith("/") ? nextPath : "/");
+      window.location.assign(nextPath.startsWith("/") ? nextPath : "/");
     }
   }, [loading, user, router, nextPath]);
 
@@ -45,7 +50,7 @@ function AuthPageContent() {
           default_timezone: timezone,
         });
       }
-      router.replace(nextPath.startsWith("/") ? nextPath : "/");
+      window.location.assign(nextPath.startsWith("/") ? nextPath : "/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed.");
     } finally {

@@ -15,6 +15,7 @@ from app.models import TenantMembership, User
 
 VALID_ROLES = ("owner", "manager", "human_sdr", "viewer")
 AUTH_COOKIE_NAME = "ai_sales_access_token"
+AUTH_REFRESH_COOKIE_NAME = "ai_sales_refresh_token"
 _UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 bearer_scheme = HTTPBearer(auto_error=False)

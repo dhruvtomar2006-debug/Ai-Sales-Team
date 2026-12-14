@@ -27,11 +27,16 @@ class TokenResponse(BaseModel):
     auth_provider: str = "local_jwt"
 
 
+class SessionSyncRequest(BaseModel):
+    refresh_token: Optional[str] = None
+
+
 class BootstrapWorkspaceRequest(BaseModel):
     tenant_name: str = Field(min_length=2, max_length=200)
     full_name: Optional[str] = Field(default=None, min_length=2, max_length=200)
     default_country: str = Field(default="IN", max_length=10)
     default_timezone: str = Field(default="Asia/Kolkata", max_length=64)
+    refresh_token: Optional[str] = None
 
 
 class AddTenantMemberRequest(BaseModel):

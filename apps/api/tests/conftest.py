@@ -14,6 +14,7 @@ os.environ["CREDENTIALS_ENCRYPTION_KEY"] = "test-credentials-key-at-least-32-cha
 from app.core.config import get_settings
 from app.core.database import Base, get_engine, get_session_factory, reset_db_globals
 from app.core.rate_limit import auth_rate_limiter
+from app.core.security import token_revocation_store
 from app.agents.registry import sync_agent_registry_to_db
 from app.main import create_app
 
@@ -55,6 +56,7 @@ class ASGISyncClient:
 def client():
     get_settings.cache_clear()
     auth_rate_limiter.reset()
+    token_revocation_store.reset()
     reset_db_globals()
     engine = get_engine()
     Base.metadata.drop_all(bind=engine)

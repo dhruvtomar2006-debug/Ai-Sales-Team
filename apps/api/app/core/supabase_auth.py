@@ -145,6 +145,36 @@ class SupabaseAuthClient:
             raise SupabaseAuthError("Incomplete session response from Supabase Auth.", status_code=502)
         return data
 
+    def refresh_session(self, refresh_token: str) -> Dict[str, Any]:
+        """Exchange a Supabase refresh_token for a rotated access + refresh token pair."""
+        self._ensure_client_config(require_service_role=False)
+        if not refresh_token:
+            raise SupabaseAuthError("Refresh token is required.", status_code=401)
+        url = f"{self.base_url}/auth/v1/token"
+        headers = {
+            "apikey": self.anon_key,
+            "Content-Type": "application/json",
+        }
+        try:
+            with httpx.Client(timeout=self.timeout) as client:
+                resp = client.post(
+                    url,
+                    params={"grant_type": "refresh_token"},
+                    headers=headers,
+                    json={"refresh_token": refresh_token},
+                )
+        except httpx.HTTPError as exc:
+            raise SupabaseAuthError("Unable to reach Supabase Auth service.", status_code=503) from exc
+
+        if resp.status_code in (400, 401):
+            raise SupabaseAuthError("Session expired or refresh token revoked.", status_code=401)
+        if resp.status_code >= 400:
+            raise SupabaseAuthError("Supabase session refresh failed.", status_code=502)
+        data = resp.json()
+        if not data.get("access_token") or not data.get("user", {}).get("id"):
+            raise SupabaseAuthError("Incomplete refresh response from Supabase Auth.", status_code=502)
+        return data
+
     def sign_out(self, access_token: Optional[str]) -> None:
         """Revoke active Supabase user session when an access token is present."""
         if not access_token or not self.base_url or not self.anon_key:

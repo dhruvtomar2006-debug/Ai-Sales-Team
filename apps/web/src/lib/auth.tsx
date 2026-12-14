@@ -55,6 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await apiFetch("/api/v1/auth/session", {
           method: "POST",
           bearerToken: data.session.access_token,
+          body: JSON.stringify({ refresh_token: data.session.refresh_token }),
         });
       } else {
         await apiFetch<TokenResponse>("/api/v1/auth/login", {
@@ -93,6 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               full_name: input.full_name,
               default_country: input.default_country,
               default_timezone: input.default_timezone,
+              refresh_token: data.session.refresh_token,
             }),
           });
         } else {

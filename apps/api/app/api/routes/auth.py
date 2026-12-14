@@ -1,14 +1,18 @@
-"""Authentication, Supabase GoTrue integration, HttpOnly cookie sessions, and tenant registration."""
+"""Authentication, Supabase GoTrue integration, HttpOnly cookie + refresh sessions, and tenant registration."""
 
 import re
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from typing import Optional
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
+import jwt
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_db, set_login_user_context, set_tenant_context
 from app.core.dependencies import (
     AUTH_COOKIE_NAME,
+    AUTH_REFRESH_COOKIE_NAME,
     AuthContext,
     bearer_scheme,
     decode_request_claims,
@@ -18,7 +22,14 @@ from app.core.dependencies import (
     require_owner,
 )
 from app.core.rate_limit import rate_limit_auth
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import (
+    create_access_token,
+    create_local_refresh_token,
+    decode_local_refresh_token,
+    hash_password,
+    revoke_token,
+    verify_password,
+)
 from app.core.supabase_auth import SupabaseAuthClient, SupabaseAuthError
 from app.models import AuditLog, Tenant, TenantMembership, TenantSetting, User
 from app.schemas.auth import (
@@ -26,6 +37,7 @@ from app.schemas.auth import (
     BootstrapWorkspaceRequest,
     LoginRequest,
     RegisterRequest,
+    SessionSyncRequest,
     TokenResponse,
 )
 
@@ -47,27 +59,44 @@ def _unique_slug(db: Session, tenant_name: str) -> str:
     return slug
 
 
-def _set_auth_cookie(response: Response, token: str) -> None:
+def _set_auth_cookies(response: Response, access_token: str, refresh_token: Optional[str] = None) -> None:
     settings = get_settings()
     secure = settings.APP_ENV.strip().lower() == "production"
+    domain = settings.AUTH_COOKIE_DOMAIN.strip() or None
+    session_age = settings.AUTH_REFRESH_TOKEN_EXPIRE_DAYS * 86400
+
     response.set_cookie(
         key=AUTH_COOKIE_NAME,
-        value=token,
+        value=access_token,
         httponly=True,
         samesite="lax",
         secure=secure,
-        max_age=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        domain=domain,
+        max_age=session_age,
         path="/",
     )
+    if refresh_token:
+        response.set_cookie(
+            key=AUTH_REFRESH_COOKIE_NAME,
+            value=refresh_token,
+            httponly=True,
+            samesite="lax",
+            secure=secure,
+            domain=domain,
+            max_age=session_age,
+            path="/api/v1/auth",
+        )
 
 
-def _clear_auth_cookie(response: Response) -> None:
-    response.delete_cookie(key=AUTH_COOKIE_NAME, path="/")
+def _clear_auth_cookies(response: Response) -> None:
+    domain = get_settings().AUTH_COOKIE_DOMAIN.strip() or None
+    response.delete_cookie(key=AUTH_COOKIE_NAME, domain=domain, path="/")
+    response.delete_cookie(key=AUTH_REFRESH_COOKIE_NAME, domain=domain, path="/api/v1/auth")
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(rate_limit_auth)])
 def register_owner(payload: RegisterRequest, response: Response, db: Session = Depends(get_db)):
-    """Create a new owner user, isolated tenant, default safe settings, and session cookie/token."""
+    """Create a new owner user, isolated tenant, default safe settings, and HttpOnly session cookies."""
     settings = get_settings()
     settings.validate_auth_configuration()
     provider = settings.AUTH_PROVIDER.strip().lower()
@@ -79,6 +108,7 @@ def register_owner(payload: RegisterRequest, response: Response, db: Session = D
     auth_user_id = None
     password_hash = None
     supabase_token = None
+    supabase_refresh = None
 
     if provider == "supabase":
         sb = SupabaseAuthClient()
@@ -89,6 +119,7 @@ def register_owner(payload: RegisterRequest, response: Response, db: Session = D
             raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
         auth_user_id = sb_session["user"]["id"]
         supabase_token = sb_session["access_token"]
+        supabase_refresh = sb_session.get("refresh_token")
     else:
         password_hash = hash_password(payload.password)
 
@@ -128,8 +159,13 @@ def register_owner(payload: RegisterRequest, response: Response, db: Session = D
     )
     db.commit()
 
-    token = supabase_token if provider == "supabase" else create_access_token(subject=user.id, tenant_id=tenant.id, role="owner")
-    _set_auth_cookie(response, token)
+    if provider == "supabase":
+        token = supabase_token
+        refresh_tok = supabase_refresh
+    else:
+        token = create_access_token(subject=user.id, tenant_id=tenant.id, role="owner")
+        refresh_tok = create_local_refresh_token(subject=user.id, tenant_id=tenant.id, role="owner")
+    _set_auth_cookies(response, token, refresh_tok)
     return TokenResponse(
         access_token=token,
         user_id=user.id,
@@ -154,6 +190,7 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
             raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
         sb_sub = sb_session["user"]["id"]
         token = sb_session["access_token"]
+        refresh_tok = sb_session.get("refresh_token")
 
         user = db.query(User).filter(User.auth_user_id == sb_sub, User.is_active.is_(True)).first()
         if user is None:
@@ -170,7 +207,7 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
         if membership is None:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No tenant membership found.")
         db.commit()
-        _set_auth_cookie(response, token)
+        _set_auth_cookies(response, token, refresh_tok)
         return TokenResponse(
             access_token=token,
             user_id=user.id,
@@ -189,7 +226,8 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No tenant membership found.")
 
     token = create_access_token(subject=user.id, tenant_id=membership.tenant_id, role=membership.role)
-    _set_auth_cookie(response, token)
+    refresh_tok = create_local_refresh_token(subject=user.id, tenant_id=membership.tenant_id, role=membership.role)
+    _set_auth_cookies(response, token, refresh_tok)
     return TokenResponse(
         access_token=token,
         user_id=user.id,
@@ -203,18 +241,107 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
 def sync_session_cookie(
     request: Request,
     response: Response,
+    payload: Optional[SessionSyncRequest] = Body(default=None),
     ctx: AuthContext = Depends(get_auth_context),
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ):
-    """Bind an HttpOnly session cookie for a validated Bearer token (e.g., Supabase client session)."""
+    """Bind HttpOnly access and refresh cookies for a validated Bearer token (e.g., Supabase client session)."""
     token = extract_bearer_or_cookie_token(request, credentials)
     if token:
-        _set_auth_cookie(response, token)
+        _set_auth_cookies(response, token, payload.refresh_token if payload else None)
     return {
         "user_id": ctx.user.id,
         "tenant_id": ctx.tenant_id,
         "role": ctx.role,
         "auth_provider": ctx.auth_mode,
+    }
+
+
+@router.post("/refresh")
+def refresh_session(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Rotate HttpOnly access & refresh cookies cleanly without re-login."""
+    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="CSRF header required for cookie-based session refresh.",
+        )
+    refresh_tok = request.cookies.get(AUTH_REFRESH_COOKIE_NAME)
+    if not refresh_tok:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh session missing.")
+
+    settings = get_settings()
+    settings.validate_auth_configuration()
+    provider = settings.AUTH_PROVIDER.strip().lower()
+    old_access = request.cookies.get(AUTH_COOKIE_NAME)
+
+    if provider == "supabase":
+        try:
+            sb_session = SupabaseAuthClient().refresh_session(refresh_tok)
+        except SupabaseAuthError as exc:
+            _clear_auth_cookies(response)
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+        sb_sub = sb_session["user"]["id"]
+        new_access = sb_session["access_token"]
+        new_refresh = sb_session.get("refresh_token") or refresh_tok
+
+        user = db.query(User).filter(User.auth_user_id == sb_sub, User.is_active.is_(True)).first()
+        if user is None:
+            _clear_auth_cookies(response)
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User session invalid.")
+        set_login_user_context(db, user.id)
+        membership = db.query(TenantMembership).filter(TenantMembership.user_id == user.id).first()
+        if membership is None:
+            _clear_auth_cookies(response)
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tenant membership missing.")
+        revoke_token(old_access)
+        _set_auth_cookies(response, new_access, new_refresh)
+        return {
+            "user_id": user.id,
+            "tenant_id": membership.tenant_id,
+            "role": membership.role,
+            "auth_provider": "supabase",
+            "refreshed": True,
+        }
+
+    try:
+        claims = decode_local_refresh_token(refresh_tok)
+    except (jwt.PyJWTError, RuntimeError) as exc:
+        _clear_auth_cookies(response)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token.") from exc
+
+    user_id = claims.get("sub")
+    tenant_id = claims.get("tenant_id")
+    if not user_id or not tenant_id:
+        _clear_auth_cookies(response)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Malformed refresh token.")
+
+    set_tenant_context(db, tenant_id)
+    user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
+    membership = (
+        db.query(TenantMembership)
+        .filter(TenantMembership.user_id == user_id, TenantMembership.tenant_id == tenant_id)
+        .first()
+    )
+    if user is None or membership is None:
+        _clear_auth_cookies(response)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session invalid.")
+
+    # Single-use refresh rotation + immediate revocation of prior tokens
+    revoke_token(refresh_tok)
+    revoke_token(old_access)
+    new_access = create_access_token(subject=user.id, tenant_id=tenant_id, role=membership.role)
+    new_refresh = create_local_refresh_token(subject=user.id, tenant_id=tenant_id, role=membership.role)
+    _set_auth_cookies(response, new_access, new_refresh)
+    return {
+        "user_id": user.id,
+        "tenant_id": tenant_id,
+        "role": membership.role,
+        "auth_provider": "local_jwt",
+        "refreshed": True,
     }
 
 
@@ -282,7 +409,7 @@ def bootstrap_supabase_workspace(
 
     raw_token = extract_bearer_or_cookie_token(request, credentials)
     if raw_token:
-        _set_auth_cookie(response, raw_token)
+        _set_auth_cookies(response, raw_token, payload.refresh_token)
     return {
         "user_id": user.id,
         "tenant_id": tenant.id,
@@ -297,12 +424,15 @@ def logout(
     response: Response,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ):
-    """Clear HttpOnly session cookie and revoke Supabase session when configured."""
+    """Revoke tokens, clear HttpOnly access & refresh cookies, and sign out Supabase session."""
     settings = get_settings()
-    raw_token = request.cookies.get(AUTH_COOKIE_NAME) or (credentials.credentials if credentials else None)
-    _clear_auth_cookie(response)
-    if settings.AUTH_PROVIDER.strip().lower() == "supabase" and raw_token:
-        SupabaseAuthClient().sign_out(raw_token)
+    raw_access = request.cookies.get(AUTH_COOKIE_NAME) or (credentials.credentials if credentials else None)
+    raw_refresh = request.cookies.get(AUTH_REFRESH_COOKIE_NAME)
+    revoke_token(raw_access)
+    revoke_token(raw_refresh)
+    _clear_auth_cookies(response)
+    if settings.AUTH_PROVIDER.strip().lower() == "supabase" and raw_access:
+        SupabaseAuthClient().sign_out(raw_access)
     return {"status": "logged_out"}
 
 
