@@ -1,5 +1,7 @@
 # AI Sales Department
 
+[![CI](https://github.com/sameershaik22/Ai-Sales-Team/actions/workflows/ci.yml/badge.svg)](https://github.com/sameershaik22/Ai-Sales-Team/actions/workflows/ci.yml)
+
 A multi-tenant AI sales operating system built around **1 Central AI Sales Director**, **4 Department Managers**, **50 Specialist Agent Capabilities**, **6 Control-Layer Capabilities**, **1 Shared Company Brain**, and **1 Shared Internal CRM** — governed by [docs/SPEC.md](docs/SPEC.md) (Master Spec v2.0).
 
 > **Current Build Phase:** Phases 1–10+ Implemented & Verified (`phase-1-done`, `phase-2-done`, `phase-3-4-done`, `phase-5-6-done`, `phase-7-8-done` -> finalizing `phase-9-done` / `phase-10-done`)  
