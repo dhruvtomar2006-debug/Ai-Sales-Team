@@ -257,8 +257,8 @@ def run_e2e() -> None:
 
                 # 8. Deals: inspect MOCK deal + lead timeline
                 page.goto(f"{web_url}/deals", wait_until="networkidle")
-                expect(page.get_by_text("Meeting Booked").first).to_be_visible(timeout=15000)
-                page.get_by_role("button", name="Inspect Lead Timeline").first.click()
+                expect(page.locator("span", has_text="Meeting Booked").first).to_be_visible(timeout=15000)
+                page.get_by_role("button", name="Inspect Timeline").first.click()
                 expect(page.get_by_text("Lead Timeline & CRM Record")).to_be_visible(timeout=15000)
 
                 # 9. Analytics & Reports: generate daily report + verify separated real vs mock cards
@@ -343,6 +343,18 @@ def run_e2e() -> None:
 
                 bpage.goto(f"{web_url}/analytics", wait_until="networkidle")
                 expect(bpage.get_by_text("No daily reports generated yet")).to_be_visible(timeout=15000)
+
+                # Phase 3-10 module pages render cleanly with tenant isolation
+                for route, expected_text in (
+                    ("/campaigns", "Campaign Management"),
+                    ("/daily-planner", "Daily Sales Planner"),
+                    ("/calls", "Calls & Recordings"),
+                    ("/tasks", "Tasks & Activities"),
+                    ("/revenue", "Revenue Intelligence"),
+                    ("/messaging", "WhatsApp & SMS"),
+                ):
+                    bpage.goto(f"{web_url}{route}", wait_until="networkidle")
+                    expect(bpage.get_by_text(expected_text, exact=False).first).to_be_visible(timeout=15000)
 
                 ctx_b.close()
                 browser.close()

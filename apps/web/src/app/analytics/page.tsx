@@ -43,6 +43,30 @@ export default function AnalyticsPage() {
     queryFn: () => apiFetch<{ items: EvalRunItem[] }>("/api/v1/evals"),
   });
 
+  const pilotKpisQuery = useQuery({
+    queryKey: ["pilot-kpis"],
+    queryFn: () =>
+      apiFetch<{
+        actual_metrics: {
+          leads_total: number;
+          qualified_leads: number;
+          real_emails_sent: number;
+          real_meetings_booked: number;
+          real_won_deals: number;
+          real_spend_usd: number;
+          cost_per_real_meeting_usd: number | null;
+        };
+        mock_metrics: { mock_emails_sent: number; mock_meetings_booked: number };
+        deliverability_health: {
+          bounce_rate_pct: number;
+          complaint_rate_pct: number;
+          within_bounce_target_lt_3pct: boolean;
+          within_complaint_target_lt_0_1pct: boolean;
+        };
+        unavailable_metrics: string[];
+      }>("/api/v1/pilot/kpis"),
+  });
+
   const runEvalsMutation = useMutation({
     mutationFn: () =>
       apiFetch<{ all_passed: boolean; results: EvalRunItem[] }>("/api/v1/evals/run", {
@@ -244,6 +268,50 @@ export default function AnalyticsPage() {
             </Card>
           </div>
         </div>
+      )}
+
+      {/* Spec §18 Pilot KPI & Deliverability Benchmarks */}
+      {pilotKpisQuery.data && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Spec §18 Pilot Telemetry & Deliverability Benchmarks (Phase 9)</CardTitle>
+            <CardDescription>
+              Tracks bounce rate (&lt;3%), complaint rate (&lt;0.1%), real spend per meeting, and mock vs actual counts.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 text-xs md:grid-cols-4">
+            <div className="rounded border border-slate-200 bg-slate-50 p-3">
+              <p className="text-slate-500">Real vs MOCK Meetings</p>
+              <p className="mt-1 text-lg font-semibold text-slate-900">
+                {pilotKpisQuery.data.actual_metrics.real_meetings_booked} Real ·{" "}
+                <span className="text-amber-800">{pilotKpisQuery.data.mock_metrics.mock_meetings_booked} MOCK</span>
+              </p>
+            </div>
+            <div className="rounded border border-slate-200 bg-slate-50 p-3">
+              <p className="text-slate-500">Bounce Rate (&lt;3% Target)</p>
+              <p className="mt-1 text-lg font-semibold text-slate-900">
+                {pilotKpisQuery.data.deliverability_health.bounce_rate_pct}%{" "}
+                <Badge tone={pilotKpisQuery.data.deliverability_health.within_bounce_target_lt_3pct ? "emerald" : "rose"}>
+                  {pilotKpisQuery.data.deliverability_health.within_bounce_target_lt_3pct ? "HEALTHY" : "ALERT"}
+                </Badge>
+              </p>
+            </div>
+            <div className="rounded border border-slate-200 bg-slate-50 p-3">
+              <p className="text-slate-500">Complaint Rate (&lt;0.1%)</p>
+              <p className="mt-1 text-lg font-semibold text-slate-900">
+                {pilotKpisQuery.data.deliverability_health.complaint_rate_pct}%
+              </p>
+            </div>
+            <div className="rounded border border-slate-200 bg-slate-50 p-3">
+              <p className="text-slate-500">Cost per Real Meeting</p>
+              <p className="mt-1 text-lg font-semibold text-slate-900">
+                {pilotKpisQuery.data.actual_metrics.cost_per_real_meeting_usd !== null
+                  ? `$${pilotKpisQuery.data.actual_metrics.cost_per_real_meeting_usd}`
+                  : "Unavailable (0 real)"}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Quality & Evaluation Harness (Spec §13) */}

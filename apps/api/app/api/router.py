@@ -6,6 +6,7 @@ from app.api.routes import (
     agents,
     auth,
     batch3_phase7_phase8,
+    batch5_phase10,
     company_brain,
     control,
     director,
@@ -30,3 +31,4 @@ api_router.include_router(phase2_slice.router)
 api_router.include_router(phase3_phase4.router)
 api_router.include_router(phase5_phase6.router)
 api_router.include_router(batch3_phase7_phase8.router)
+api_router.include_router(batch5_phase10.router)

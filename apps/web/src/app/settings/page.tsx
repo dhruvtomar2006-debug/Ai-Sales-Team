@@ -40,6 +40,62 @@ export default function SettingsPage() {
   const [memberPassword, setMemberPassword] = useState("");
   const [memberRole, setMemberRole] = useState("manager");
   const [memberMsg, setMemberMsg] = useState<string | null>(null);
+  const [brandName, setBrandName] = useState("");
+  const [brandColor, setBrandColor] = useState("#0f172a");
+  const [brandDomain, setBrandDomain] = useState("");
+  const [whiteLabelEnabled, setWhiteLabelEnabled] = useState(false);
+  const [planKey, setPlanKey] = useState("free");
+  const [planMsg, setPlanMsg] = useState<string | null>(null);
+
+  const planBrandingQuery = useQuery({
+    queryKey: ["tenant-plan-branding"],
+    queryFn: () =>
+      apiFetch<{
+        plan_key: string;
+        plan_details: { name: string; monthly_price_usd: number; max_leads: number; max_daily_sends: number; paid_providers_allowed: boolean };
+        branding: { brand_name?: string; primary_color?: string; custom_domain?: string; white_label_enabled?: boolean };
+      }>("/api/v1/tenant/plan-branding"),
+  });
+
+  useEffect(() => {
+    const pb = planBrandingQuery.data;
+    if (pb) {
+      setPlanKey(pb.plan_key);
+      setBrandName(pb.branding.brand_name || "");
+      setBrandColor(pb.branding.primary_color || "#0f172a");
+      setBrandDomain(pb.branding.custom_domain || "");
+      setWhiteLabelEnabled(Boolean(pb.branding.white_label_enabled));
+    }
+  }, [planBrandingQuery.data]);
+
+  const updateBrandingMutation = useMutation({
+    mutationFn: () =>
+      apiFetch("/api/v1/tenant/branding", {
+        method: "PATCH",
+        body: JSON.stringify({
+          brand_name: brandName.trim() || undefined,
+          primary_color: brandColor,
+          custom_domain: brandDomain.trim(),
+          white_label_enabled: whiteLabelEnabled,
+        }),
+      }),
+    onSuccess: async () => {
+      setPlanMsg("White-label branding preferences saved.");
+      await qc.invalidateQueries({ queryKey: ["tenant-plan-branding"] });
+    },
+  });
+
+  const updatePlanMutation = useMutation({
+    mutationFn: (confirmPaid: boolean) =>
+      apiFetch("/api/v1/tenant/plan", {
+        method: "PATCH",
+        body: JSON.stringify({ plan_key: planKey, confirm_paid_upgrade: confirmPaid }),
+      }),
+    onSuccess: async () => {
+      setPlanMsg(`Subscription tier updated to ${planKey}.`);
+      await qc.invalidateQueries({ queryKey: ["tenant-plan-branding"] });
+    },
+  });
 
   useEffect(() => {
     const s = settingsQuery.data;
@@ -238,6 +294,77 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Subscription Tier & White-Label Branding (Phase 10+)</CardTitle>
+          <CardDescription>
+            Free tier is enabled by default ($0/mo). Upgrading to paid tiers requires explicit owner confirmation.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {planMsg && <InlineAlert tone="success" message={planMsg} />}
+          {updatePlanMutation.isError && (
+            <InlineAlert
+              tone="error"
+              message={updatePlanMutation.error instanceof ApiError ? updatePlanMutation.error.message : "Plan update rejected."}
+            />
+          )}
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs">
+              <p className="font-semibold text-slate-900">
+                Active Plan: {planBrandingQuery.data?.plan_details.name || "Free Tier"} ($
+                {planBrandingQuery.data?.plan_details.monthly_price_usd ?? 0}/mo)
+              </p>
+              <p className="text-slate-600">
+                Quotas: {planBrandingQuery.data?.plan_details.max_leads ?? 200} leads ·{" "}
+                {planBrandingQuery.data?.plan_details.max_daily_sends ?? 25} sends/day
+              </p>
+              {isOwner && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Select className="w-44" value={planKey} onChange={(e) => setPlanKey(e.target.value)}>
+                    <option value="free">Free Tier ($0/mo)</option>
+                    <option value="starter_pilot">Starter Pilot ($49/mo)</option>
+                    <option value="growth">Growth ($149/mo)</option>
+                  </Select>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={updatePlanMutation.isPending}
+                    onClick={() => updatePlanMutation.mutate(planKey !== "free")}
+                  >
+                    Confirm Plan Change
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs">
+              <p className="font-semibold text-slate-900">White-Label Workspace Identity</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Input placeholder="Brand Name" value={brandName} onChange={(e) => setBrandName(e.target.value)} disabled={!isOwner} />
+                <Input placeholder="Custom Domain (optional)" value={brandDomain} onChange={(e) => setBrandDomain(e.target.value)} disabled={!isOwner} />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <label className="flex items-center gap-2 text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={whiteLabelEnabled}
+                    disabled={!isOwner}
+                    onChange={(e) => setWhiteLabelEnabled(e.target.checked)}
+                  />
+                  Enable White-Label Branding
+                </label>
+                {isOwner && (
+                  <Button size="sm" variant="outline" disabled={updateBrandingMutation.isPending} onClick={() => updateBrandingMutation.mutate()}>
+                    Save Branding
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </AppShell>
   );
 }
