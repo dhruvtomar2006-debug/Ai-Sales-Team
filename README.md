@@ -2,7 +2,7 @@
 
 A multi-tenant AI sales operating system built around **1 Central AI Sales Director**, **4 Department Managers**, **50 Specialist Agent Capabilities**, **6 Control-Layer Capabilities**, **1 Shared Company Brain**, and **1 Shared Internal CRM** — governed by [docs/SPEC.md](docs/SPEC.md) (Master Spec v2.0).
 
-> **Current Build Phase:** Phase 2 — Vertical Slice Complete (`phase-2-done` ready; advancing into Phases 3–10+)  
+> **Current Build Phase:** Phase 2 — implementation in progress. Phase 1 foundation is complete; Phase 2 vertical-slice work is underway. Do not treat this repository as production-ready until the remaining integration, security, deployment, and end-to-end verification work is completed.  
 > **Single Source of Truth:** [docs/SPEC.md](docs/SPEC.md) | **Phase 1 Audit:** [docs/PHASE1_AUDIT_STATUS.md](docs/PHASE1_AUDIT_STATUS.md) | **Phase 2 Summary:** [docs/PHASE2_COMPLETION.md](docs/PHASE2_COMPLETION.md) | **Agent Rules:** [CLAUDE.md](CLAUDE.md)
 
 ---
