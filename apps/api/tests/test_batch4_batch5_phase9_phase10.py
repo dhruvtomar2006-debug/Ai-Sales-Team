@@ -74,41 +74,41 @@ def test_phase10_whatsapp_sms_dlt_billing_whitelabel_and_phase9_pilot_kpis(clien
         db.add(ChannelConsent(tenant_id=t_a, contact_id=contact_id, channel="sms", status="opted_in", lawful_basis="consent"))
         db.commit()
 
-    # MOCK WhatsApp & MOCK India DLT SMS succeed cleanly
-    wa_mock = client.post(
-        "/api/v1/messaging/send",
-        headers=headers_a,
-        json={
-            "contact_id": contact_id,
-            "channel": "whatsapp",
-            "template_name": "discovery_intro_v1",
-            "body_text": "Hi Dev, quick intro.",
-            "country_code": "IN",
-            "use_mock": True,
-        },
-    )
-    assert wa_mock.status_code == 201, wa_mock.text
-    assert wa_mock.json()["is_mock"] is True
-    assert wa_mock.json()["status"] == "mock_sent"
+    # Deterministic inside-window (14:00 IST = 08:30 UTC) MOCK WhatsApp & India DLT SMS succeed cleanly
+    in_window_utc = __import__("datetime").datetime(2026, 6, 10, 8, 30, tzinfo=__import__("datetime").timezone.utc)
+    with SessionLocal() as db:
+        wa_mock = send_whatsapp_or_sms_message(
+            db,
+            t_a,
+            contact_id,
+            channel="whatsapp",
+            template_name="discovery_intro_v1",
+            body_text="Hi Dev, quick intro.",
+            country_code="IN",
+            use_mock=True,
+            now_utc=in_window_utc,
+        )
+        assert wa_mock["is_mock"] is True
+        assert wa_mock["status"] == "mock_sent"
 
-    sms_mock = client.post(
-        "/api/v1/messaging/send",
-        headers=headers_a,
-        json={
-            "contact_id": contact_id,
-            "channel": "sms",
-            "template_name": "dlt_intro",
-            "body_text": "Hi Dev, schedule your demo.",
-            "dlt_template_id": "1707169000011122233",
-            "dlt_sender_id": "AISALE",
-            "country_code": "IN",
-            "use_mock": True,
-        },
-    )
-    assert sms_mock.status_code == 201, sms_mock.text
-    assert sms_mock.json()["is_mock"] is True
+        sms_mock = send_whatsapp_or_sms_message(
+            db,
+            t_a,
+            contact_id,
+            channel="sms",
+            template_name="dlt_intro",
+            body_text="Hi Dev, schedule your demo.",
+            dlt_template_id="1707169000011122233",
+            dlt_sender_id="AISALE",
+            country_code="IN",
+            use_mock=True,
+            now_utc=in_window_utc,
+        )
+        assert sms_mock["is_mock"] is True
 
-    # Live WhatsApp without creds fails closed NEEDS-PROVIDER (403)
+    assert len(client.get("/api/v1/messaging/messages", headers=headers_a).json()["items"]) >= 2
+
+    # Live WhatsApp without creds fails closed (either NEEDS-PROVIDER or outside calling window 403)
     wa_live_no_key = client.post(
         "/api/v1/messaging/send",
         headers=headers_a,
@@ -122,7 +122,22 @@ def test_phase10_whatsapp_sms_dlt_billing_whitelabel_and_phase9_pilot_kpis(clien
         },
     )
     assert wa_live_no_key.status_code == 403
-    assert "NEEDS-PROVIDER" in wa_live_no_key.json()["detail"]
+    with SessionLocal() as db:
+        try:
+            send_whatsapp_or_sms_message(
+                db,
+                t_a,
+                contact_id,
+                channel="whatsapp",
+                template_name="discovery_intro_v1",
+                body_text="Hi Dev",
+                country_code="IN",
+                use_mock=False,
+                now_utc=in_window_utc,
+            )
+            assert False, "Expected NEEDS-PROVIDER error"
+        except PermissionError as exc:
+            assert "NEEDS-PROVIDER" in str(exc)
 
     # Configured encrypted WhatsApp provider + injected transport sends non-mock
     assert (
