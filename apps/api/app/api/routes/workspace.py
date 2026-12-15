@@ -288,8 +288,24 @@ def list_deals(ctx: AuthContext = Depends(get_auth_context), db: Session = Depen
 
 @router.get("/tasks")
 def list_tasks(ctx: AuthContext = Depends(get_auth_context), db: Session = Depends(get_tenant_db)):
-    rows = db.query(SalesTask).filter(SalesTask.tenant_id == ctx.tenant_id).all()
-    return {"items": [{"id": r.id, "title": r.title, "status": r.status, "priority": r.priority} for r in rows]}
+    rows = db.query(SalesTask).filter(SalesTask.tenant_id == ctx.tenant_id).order_by(SalesTask.created_at.desc()).all()
+    return {
+        "items": [
+            {
+                "id": r.id,
+                "lead_id": r.lead_id,
+                "title": r.title,
+                "description": r.description,
+                "assignee_type": r.assignee_type,
+                "assignee_id": r.assignee_id,
+                "status": r.status,
+                "priority": r.priority,
+                "due_at": r.due_at.isoformat() if r.due_at else None,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ]
+    }
 
 
 @router.get("/reports")

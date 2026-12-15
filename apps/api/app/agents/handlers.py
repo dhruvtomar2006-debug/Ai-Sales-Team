@@ -19,6 +19,7 @@ from app.services.mock_execution import (
     process_simulated_reply,
 )
 from app.services.normalization import normalize_domain, normalize_email
+from app.services.crm_operations import audit_crm_data_quality, compute_revenue_intelligence, get_deal_handover_packet
 from app.services.voice_and_calendar import analyze_call_transcript, initiate_outbound_call
 
 
@@ -227,6 +228,18 @@ def _handle_call_analysis(db: Session, tenant_id: str, payload: Dict[str, Any], 
     )
 
 
+def _handle_crm_data_quality(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    return audit_crm_data_quality(db=db, tenant_id=tenant_id, create_cleanup_tasks=bool(payload.get("create_cleanup_tasks", False)))
+
+
+def _handle_revenue_intelligence(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    return compute_revenue_intelligence(db=db, tenant_id=tenant_id)
+
+
+def _handle_customer_handover(db: Session, tenant_id: str, payload: Dict[str, Any], contract: AgentContract) -> Dict[str, Any]:
+    return get_deal_handover_packet(db=db, tenant_id=tenant_id, deal_id=_unwrap_runtime_str(payload["deal_id"]))
+
+
 def register_phase2_handlers(runtime: AgentRuntime) -> AgentRuntime:
     """Attach verified specialist handlers onto an AgentRuntime instance."""
     runtime.register_handler("lead_discovery", _handle_lead_discovery)
@@ -244,5 +257,8 @@ def register_phase2_handlers(runtime: AgentRuntime) -> AgentRuntime:
     runtime.register_handler("call_analysis", _handle_call_analysis)
     runtime.register_handler("appointment_booking", _handle_appointment_booking)
     runtime.register_handler("activity_logging", _handle_activity_logging)
+    runtime.register_handler("crm_data_quality", _handle_crm_data_quality)
     runtime.register_handler("sales_reporting", _handle_sales_reporting)
+    runtime.register_handler("revenue_intelligence", _handle_revenue_intelligence)
+    runtime.register_handler("customer_handover", _handle_customer_handover)
     return runtime

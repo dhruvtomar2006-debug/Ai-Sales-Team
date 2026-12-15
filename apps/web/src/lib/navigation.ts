@@ -30,11 +30,11 @@ export const ALL_25_MODULES: NavModuleItem[] = [
   { number: 10, label: "Outreach Inbox", href: "/inbox", group: "phase2", phaseLabel: "MOCK" },
   { number: 14, label: "Meetings Calendar", href: "/meetings", group: "phase2", phaseLabel: "MOCK" },
   { number: 13, label: "Calls & Recordings", href: "/calls", group: "phase2", phaseLabel: "Phase 6 MOCK" },
-  { number: 15, label: "CRM & Deal Pipeline", href: "/deals", group: "phase2", phaseLabel: "MOCK" },
-  { number: 19, label: "Analytics & Reports", href: "/analytics", group: "phase2", phaseLabel: "MOCK" },
+  { number: 15, label: "CRM & Deal Pipeline", href: "/deals", group: "phase2", phaseLabel: "Phase 7" },
+  { number: 16, label: "Tasks & Activities", href: "/tasks", group: "phase2", phaseLabel: "Phase 7" },
+  { number: 19, label: "Analytics & Reports", href: "/analytics", group: "phase2", phaseLabel: "Active" },
+  { number: 20, label: "Revenue Intelligence", href: "/revenue", group: "phase2", phaseLabel: "Phase 7" },
 
-  // Upcoming Phase Modules (Phases 7–10+)
+  // Upcoming Phase Modules (Phase 10+)
   { number: 12, label: "WhatsApp & SMS", href: "/messaging", group: "future", phaseLabel: "Phase 10+" },
-  { number: 16, label: "Tasks & Activities", href: "/tasks", group: "future", phaseLabel: "Phase 7" },
-  { number: 20, label: "Revenue Intelligence", href: "/revenue", group: "future", phaseLabel: "Phase 9" },
 ];
