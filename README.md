@@ -122,6 +122,10 @@ Dockerfiles for both services (`apps/api/Dockerfile`, `apps/web/Dockerfile`) and
 - [Deployment](docs/DEPLOYMENT.md)
 - [User Guide](docs/USER_GUIDE.md)
 
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md) for directional priorities and contributor opportunities. The Master Spec remains the source of truth for implementation status.
+
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request. Use [GitHub Issues](https://github.com/sameershaik22/Ai-Sales-Team/issues) for reproducible bugs and feature proposals.
