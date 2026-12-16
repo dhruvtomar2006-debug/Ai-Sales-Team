@@ -121,3 +121,13 @@ Dockerfiles for both services (`apps/api/Dockerfile`, `apps/web/Dockerfile`) and
 - [Testing Guide](docs/TESTING.md)
 - [Deployment](docs/DEPLOYMENT.md)
 - [User Guide](docs/USER_GUIDE.md)
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request. Use [GitHub Issues](https://github.com/sameershaik22/Ai-Sales-Team/issues) for reproducible bugs and feature proposals.
+
+This project handles lead, contact, communication, and tenant data. Do not include real customer records, personal data, API keys, access tokens, database URLs, or production logs in issues, screenshots, test fixtures, or pull requests. Use synthetic data. Report security vulnerabilities privately; see [SECURITY.md](SECURITY.md).
+
+## License
+
+AI Sales Department is licensed under the [Apache License 2.0](LICENSE). Third-party dependencies, external APIs, provider services, and customer data remain subject to their own licenses, terms, and privacy requirements.
