@@ -121,3 +121,14 @@ Dockerfiles for both services (`apps/api/Dockerfile`, `apps/web/Dockerfile`) and
 - [Testing Guide](docs/TESTING.md)
 - [Deployment](docs/DEPLOYMENT.md)
 - [User Guide](docs/USER_GUIDE.md)
+
+
+## Architecture
+
+```mermaid
+flowchart LR
+    User["User / Client"] --> Web["Frontend App (apps/)"]
+    Web --> API["Backend API & Orchestrator"]
+    API --> Agents["AI Sales Agents"]
+    Agents --> DB["Database / Storage"]
+```
