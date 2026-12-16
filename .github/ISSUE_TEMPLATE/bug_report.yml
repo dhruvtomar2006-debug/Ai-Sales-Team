@@ -1,0 +1,55 @@
+name: Bug report
+description: Report a reproducible problem in AI Sales Department.
+title: "bug: "
+body:
+  - type: markdown
+    attributes:
+      value: "Use synthetic data only. Remove API keys, database credentials, customer records, personal data, and production logs before submitting."
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the behavior and its impact.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest reproducible sequence, using synthetic data.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python, Node, pnpm, PostgreSQL, and deployment mode.
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs
+      description: Remove credentials, tokens, customer data, and personal information.
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Data and safety check
+      options:
+        - label: I used synthetic data and removed secrets and personal information.
+          required: true
