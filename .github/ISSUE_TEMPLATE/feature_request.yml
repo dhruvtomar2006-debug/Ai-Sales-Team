@@ -1,0 +1,32 @@
+name: Feature request
+description: Propose a capability or workflow improvement.
+title: "feature: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and user impact
+      description: What problem should this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the workflow and expected result.
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Security, privacy, and compliance considerations
+      description: Consider tenant isolation, PII, consent, approval gates, provider terms, and outbound communication.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How should this change be tested and reviewed?
+    validations:
+      required: false
